@@ -55,6 +55,20 @@ window.LABS = [
     ]
   },
   {
+    id: 'root-locus-lab',
+    title: 'Root Locus Lab: P, PI, PD and PID design',
+    file: 'labs/root-locus-lab.html',
+    level: 'Intermediate',
+    preview: 'poles',
+    tags: ['Root locus', 'Stability', 'PID design'],
+    summary: 'Pick a plant, add a P, PI, PD or PID controller, move the gain and watch the closed-loop poles and the step response change together.',
+    objectives: [
+      'Predict the start and end points of the locus and apply the construction rules',
+      'Use the angle and magnitude conditions to choose K and find the range for stability',
+      'Reshape the locus with PI, PD and PID controllers to meet overshoot and settling-time specs'
+    ]
+  },
+  {
     id: 'pid-control-lab',
     title: 'PID Control Lab',
     file: 'labs/pid-control-lab.html',
@@ -108,6 +122,20 @@ window.LABS = [
       'See why an inner loop on the secondary variable rejects disturbances before they reach the output',
       'Compare cascade and single-loop performance with the IAE ratio',
       'Test the limits: slow or delayed inner loop, noise, saturation and model-gain errors'
+    ]
+  },
+  {
+    id: 'smith-predictor-lab',
+    title: 'Smith Predictor Lab',
+    file: 'labs/smith-predictor-lab.html',
+    level: 'Advanced',
+    preview: 'pid',
+    tags: ['Smith predictor', 'Dead time', 'Robustness'],
+    summary: 'Compare a conventional PID loop with classic, Watanabe–Ito and filtered Smith predictors on a plant with dead time, and break the model on purpose.',
+    objectives: [
+      'See how a Smith predictor removes the dead time from the loop dynamics',
+      'Test robustness against gain, time-constant and delay mismatch',
+      'Compare the three predictor configurations on an integrating plant with a load disturbance'
     ]
   }
 ];

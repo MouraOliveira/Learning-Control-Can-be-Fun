@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Smith Predictor Lab</title>
+<style>
+:root{--bg:#f6f7f4;--panel:#fff;--ink:#1c2321;--mute:#64706b;--line:#d9ddd8;--pid:#c8501c;--sp:#14689c;--ref:#7a847f;--pred:#2c8a4a;--fb:#8a4fb0;--accent:#14689c;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#12171a;--panel:#1b2226;--ink:#e6ebe8;--mute:#93a09a;--line:#2e383d;--pid:#ff8f5e;--sp:#5eb2f0;--ref:#8b9893;--pred:#5fd081;--fb:#c394ea;--accent:#5eb2f0}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#12171a;--panel:#1b2226;--ink:#e6ebe8;--mute:#93a09a;--line:#2e383d;--pid:#ff8f5e;--sp:#5eb2f0;--ref:#8b9893;--pred:#5fd081;--fb:#c394ea;--accent:#5eb2f0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Iowan Old Style","Palatino Linotype",Georgia,serif}
+h1{font-size:1.5rem;margin:0;letter-spacing:-.01em}
+header{padding:18px 20px 6px;max-width:1500px;margin:auto}
+header p{margin:4px 0 0;color:var(--mute);max-width:80ch}
+.app{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;padding:12px 20px 28px;max-width:1500px;margin:auto}
+@media(max-width:880px){.app{grid-template-columns:1fr;padding:10px}}
+.side{display:flex;flex-direction:column;gap:10px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+summary{cursor:pointer;font-weight:700;padding:2px 0}
+.row{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin:7px 0;font:13px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif}
+.row label{color:var(--mute)}.row output{font-variant-numeric:tabular-nums;text-align:right}
+.row input[type=range]{grid-column:1/3;width:100%;accent-color:var(--accent);margin:3px 0 0}
+select,button{font:13px system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 9px;cursor:pointer}
+button:hover{border-color:var(--accent)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.main{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.card h2{font-size:1rem;margin:0 0 2px}
+canvas{width:100%;height:250px;display:block;touch-action:pan-y}
+canvas.s{height:190px}
+table{border-collapse:collapse;width:100%;font:13px system-ui,sans-serif}
+td,th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+.pidc{color:var(--pid)}.spc{color:var(--sp)}
+.note{font:13px/1.45 system-ui,sans-serif;color:var(--mute)}
+.chk{display:flex;gap:14px;font:13px system-ui,sans-serif;margin:4px 0}
+code{font-size:.9em}
+[hidden]{display:none!important}
+.dg{width:100%;height:auto;max-height:360px;font:12px system-ui,sans-serif}
+.dg rect{fill:var(--bg);stroke:var(--ink);stroke-width:1.4}
+.dg rect.h{stroke:var(--fb);stroke-width:2.4}
+.dg circle{fill:var(--panel);stroke:var(--ink);stroke-width:1.4}
+.dg circle.dot{fill:var(--ink)}
+.dg polyline{fill:none;stroke:var(--ink);stroke-width:1.5;marker-end:url(#ar)}
+.dg polyline.n{marker-end:none}
+.dg polyline.x{stroke:var(--fb);stroke-width:2}
+.dg text{fill:var(--ink)}.dg text.m{fill:var(--mute)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.tabs button[aria-pressed=true]{border-color:var(--accent);background:var(--panel);font-weight:700}
+</style></head><body>
+<header><h1>Smith predictor lab</h1>
+<p>Compare a conventional PID loop with a Smith predictor on a plant with dead time. Break the model on purpose: change the real plant’s gain, time constants and delay while the controller keeps believing the nominal model.</p></header>
+<div class="app">
+<div class="side" id="side"></div>
+<div class="main">
+ <div class="card"><h2>Output and setpoint</h2><canvas id="c1"></canvas></div>
+ <div class="card"><h2>Control signal</h2><canvas id="c2" class="s"></canvas></div>
+ <div class="card"><h2>Inside the Smith predictor</h2><canvas id="c3" class="s"></canvas>
+ <div class="note">With a perfect model, the feedback signal <b style="color:var(--fb)">y<sub>f</sub></b> equals the delay-free prediction until a disturbance or mismatch appears. The controller sees a loop without dead time.</div></div>
+ <div class="card"><h2>Performance</h2><div id="met"></div></div>
+ <div class="card note"><b>Structure.</b> Controller C(s) = (K<sub>p</sub> + K<sub>i</sub>/s + K<sub>d</sub>s) · 1/(T<sub>f</sub>s+1), a parallel PID with the low-pass filter in series with the whole controller. Conventional loop: e = r − y. Smith loop: e = r − (y + ŷ<sub>no delay</sub> − ŷ<sub>delayed</sub>), where the model G<sub>m</sub> uses the nominal parameters. Load disturbance enters at the plant input; output disturbance is added to the measured output. Derivative acts on the error, so a setpoint step produces a derivative kick that the filter softens. Hover over any plot to read values.<br><br>
+ <b>Try this.</b> (1) Tune for Smith, then switch off “Smith” to see the conventional loop oscillate. (2) Set dead time mismatch to ±30%. (3) Choose “Integrator + dead time”, apply a load disturbance and watch the classic predictor leave a permanent offset; then compare the Watanabe–Ito and Filtered configurations, and read their block diagrams at the bottom of the page.</div>
+</div></div>
+<script>
+const $=id=>document.getElementById(id);
+const S={type:'fo',K:1,T1:5,T2:2,L:4,dK:0,dT1:0,dT2:0,dL:0,Kp:1.5,Ki:0.3,Kd:0,Tf:0.1,scen:'all',r:1,dl:0.3,dout:0.3,Tsim:300,tr:10,td:100,to:200,cfg:'cl',kd:0.1,kdAuto:true,beta:3,diag:'cl',show:{pid:true,cl:true,wi:true,fsp:true}};
+const NAMES={pid:'Conventional PID',cl:'Classic SP',wi:'Watanabe–Ito',fsp:'Filtered SP'},CV={pid:'--pid',cl:'--sp',wi:'--pred',fsp:'--fb'};
+const ctl={};
+const defs={
+ plant:[['K','Gain K',.2,5,.1,''],['T1','Time constant T₁',.5,20,.1,' s'],['T2','Time constant T₂',.5,10,.1,' s'],['L','Dead time L',0,15,.1,' s']],
+ mis:[['dK','Gain error',-60,100,5,'%'],['dT1','T₁ error',-60,100,5,'%'],['dT2','T₂ error',-60,100,5,'%'],['dL','Dead time error',-60,100,5,'%']],
+ pid:[['Kp','Proportional Kp',0,8,.05,''],['Ki','Integral Ki',0,4,.01,''],['Kd','Derivative Kd',0,10,.05,''],['Tf','Filter Tf',.01,5,.01,' s']],
+ cf:[['beta','Robustness filter β',.5,15,.1,' s'],['kd','Disturbance gain kd',0,3,.01,'']],
+ sc:[['r','Setpoint step',.1,2,.1,''],['dl','Load disturbance (plant input)',0,1,.05,''],['dout','Output disturbance',0,1,.05,''],['tr','Setpoint step time',0,500,5,' s'],['td','Load disturbance time',0,500,5,' s'],['to','Output disturbance time',0,500,5,' s'],['Tsim','Simulation length',20,600,10,' s']]};
+function slider(d){const [k,lab,mn,mx,st,u]=d;const row=document.createElement('div');row.className='row';
+ row.innerHTML=`<label for="s_${k}">${lab}</label><output id="o_${k}"></output><input type="range" id="s_${k}" min="${mn}" max="${mx}" step="${st}">`;
+ const inp=row.querySelector('input'),out=row.querySelector('output');
+ const upd=()=>{inp.value=S[k];out.textContent=(+S[k]).toFixed(st<.1?2:st<1?1:0)+u};
+ inp.oninput=()=>{S[k]=+inp.value;upd();run()};ctl[k]={row,upd};upd();return row}
+function group(title,list,extra){const d=document.createElement('details');d.open=true;d.innerHTML=`<summary>${title}</summary>`;
+ if(extra)d.append(extra);list.forEach(x=>d.append(slider(x)));return d}
+function btns(list){const b=document.createElement('div');b.className='btns';list.forEach(([t,f])=>{const x=document.createElement('button');x.textContent=t;x.onclick=()=>{f();sync();run()};b.append(x)});return b}
+const side=$('side');
+const typeSel=document.createElement('select');typeSel.innerHTML='<option value="fo">First order + dead time</option><option value="so">Second order + dead time</option><option value="int">Integrator + dead time</option>';
+typeSel.onchange=()=>{S.type=typeSel.value;sync();run()};typeSel.setAttribute('aria-label','Plant type');
+side.append(group('Nominal plant model',defs.plant,typeSel));
+const mis=group('Plant–model mismatch (real plant = nominal × (1 + error))',defs.mis,btns([['Perfect',()=>S.dK=S.dT1=S.dT2=S.dL=0],['Delay +30%',()=>{S.dK=S.dT1=S.dT2=0;S.dL=30}],['Delay −30%',()=>{S.dK=S.dT1=S.dT2=0;S.dL=-30}],['Gain +50%',()=>{S.dT1=S.dT2=S.dL=0;S.dK=50}]]));side.append(mis);
+side.append(group('PID controller (parallel form + series filter)',defs.pid,btns([['Tune conservative (PID)',()=>tune(false)],['Tune aggressive (Smith)',()=>tune(true)]])));
+const cfgSel=document.createElement('select');cfgSel.innerHTML='<option value="cl">Classic Smith predictor</option><option value="wi">Watanabe–Ito (disturbance-gain feedback)</option><option value="fsp">Filtered Smith predictor (Normey-Rico)</option>';cfgSel.setAttribute('aria-label','Smith predictor configuration');cfgSel.onchange=()=>{S.cfg=S.diag=cfgSel.value;sync();run()};
+const cfgG=group('Smith predictor configuration (for integrating plants)',defs.cf,cfgSel);const ka=document.createElement('label');ka.className='chk';ka.innerHTML='<input type="checkbox" id="ka" checked> auto: kd = Ki · L';cfgG.append(ka);side.append(cfgG);$('ka').onchange=e=>{S.kdAuto=e.target.checked;sync();run()};
+const scSel=document.createElement('select');scSel.innerHTML='<option value="all">All three in sequence</option><option value="sp">Setpoint tracking only</option><option value="ld">Load disturbance only</option><option value="od">Output disturbance only</option>';
+scSel.onchange=()=>{S.scen=scSel.value;run()};scSel.setAttribute('aria-label','Scenario');
+const vis=document.createElement('div');vis.className='chk';vis.innerHTML='<label><input type="checkbox" id="vp" checked> <span class="pidc">Conventional PID</span></label><label><input type="checkbox" id="vs" checked> <span class="spc">Smith predictor</span></label>';
+const sc=group('Scenario',defs.sc,scSel);sc.append(vis);side.append(sc);
+vis.innerHTML=Object.keys(NAMES).map(k=>`<label><input type='checkbox' data-k='${k}'${S.show[k]?' checked':''}> <span style='color:var(${CV[k]})'>${NAMES[k]}</span></label>`).join('');vis.style.flexWrap='wrap';vis.querySelectorAll('input').forEach(i=>i.onchange=()=>{S.show[i.dataset.k]=i.checked;run()});
+function sync(){typeSel.value=S.type;Object.values(ctl).forEach(c=>c.upd());
+ const so=S.type==='so',it=S.type==='int';
+ ctl.T1.row.hidden=it;ctl.T2.row.hidden=!so;ctl.dT1.row.hidden=it;ctl.dT2.row.hidden=!so;ctl.Kd.row.hidden=false;
+ ctl.beta.row.hidden=S.cfg!=='fsp';ctl.kd.row.hidden=S.cfg!=='wi';$('ka').parentNode.hidden=S.cfg!=='wi';$('s_kd').disabled=S.kdAuto;$('ka').checked=S.kdAuto;cfgSel.value=S.cfg;renderDiag()}
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+function tune(smith){const {K,T1,L,type}=S;const T2=type==='so'?S.T2:0;let kp,ti;
+ if(type==='int'){const tc=smith?Math.max(L,1):L;kp=smith?1/(K*tc):1/(K*(tc+L));ti=4*(tc+L)}
+ else if(smith){kp=2/K;ti=T1}else{const tc=L;kp=T1/(K*(tc+L));ti=Math.min(T1,4*(tc+L))}
+ S.Kp=clamp(kp,0,8);S.Ki=clamp(S.Kp/ti,0,4);S.Kd=clamp(S.Kp*T2,0,10);S.Tf=smith?0.2:0.1}
+function evs(){const E={all:{r:S.tr,d:S.td,o:S.to},sp:{r:S.tr},ld:{d:S.td},od:{o:S.to}}[S.scen];Object.keys(E).forEach(k=>{if(E[k]>=S.Tsim)delete E[k]});return E}
+function sim(mode){
+ const E=evs(),mod={K:S.K,T1:S.T1,T2:S.type==='so'?S.T2:0,L:S.L,int:S.type==='int'};
+ const pl={K:S.K*(1+S.dK/100),T1:S.T1*(1+S.dT1/100),T2:mod.T2*(1+S.dT2/100),L:Math.max(0,S.L*(1+S.dL/100)),int:mod.int};
+ const lag=[pl.T1,pl.T2,mod.T1,mod.T2].filter(x=>x>0);const minT=Math.min(S.beta,mod.int?5:Math.min(...lag));
+ const dt=Math.max(Math.min(S.Tsim/4000,minT/10),S.Tsim/60000),n=Math.ceil(S.Tsim/dt),st=Math.max(1,Math.floor(n/1500));
+ const mk=P=>{const nd=Math.round(P.L/dt);return{P,x1:0,x2:0,nd,b:new Float64Array(nd+1),i:0,o:0,yd:0}};
+ const step=(m,u)=>{const P=m.P;if(P.int){m.x1+=dt*P.K*u;m.o=m.x1}else{const x1=m.x1;m.x1+=dt*(P.K*u-x1)/P.T1;if(P.T2>0){m.x2+=dt*(x1-m.x2)/P.T2;m.o=m.x2}else m.o=m.x1}
+  m.b[m.i]=m.o;m.i=(m.i+1)%(m.nd+1);m.yd=m.b[m.i]};
+ const P=mk(pl),M=mk(mod);const Tfe=Math.max(S.Tf,2*dt);
+ const keys=Object.entries(E).sort((a,b)=>a[1]-b[1]);const W=keys.map(([k,t],j)=>({k,t,e:j+1<keys.length?keys[j+1][1]:S.Tsim,pk:0}));
+ const len=Math.floor(n/st)+1,o={t:new Float32Array(len),y:new Float32Array(len).fill(NaN),r:new Float32Array(len),u:new Float32Array(len).fill(NaN),yf:new Float32Array(len).fill(NaN),ym:new Float32Array(len).fill(NaN),eps:new Float32Array(len).fill(NaN),iae:0,div:false,W,dt:st*dt};
+ let I=0,uf=0,ep=0,z1=0,z2=0;const gam=mod.L+2*S.beta;
+ for(let k=0;k<=n;k++){const t=k*dt;
+  const r=E.r!==undefined&&t>=E.r?S.r:0,dl=E.d!==undefined&&t>=E.d?S.dl:0,dout=E.o!==undefined&&t>=E.o?S.dout:0;
+  const y=P.yd+dout,eps=y-M.yd;let yf=y;
+  if(mode==='fsp'){z1+=dt*(eps-z1)/S.beta;let fr=z1;if(mod.int){z2+=dt*(z1-z2)/S.beta;fr=z2+gam*(z1-z2)/S.beta}yf=M.o+fr}
+  else if(mode!=='pid')yf=y+M.o-M.yd;
+  const e=r-yf;
+  I+=S.Ki*e*dt;const D=k?S.Kd*(e-ep)/dt:0;ep=e;
+  uf+=dt/Tfe*(S.Kp*e+I+D-uf);const ut=mode==='wi'?uf-S.kd*eps:uf;
+  if(!isFinite(y)||Math.abs(y)>1e4){o.div=true;break}
+  o.iae+=Math.abs(r-y)*dt;
+  for(const w of W)if(t>=w.t&&t<w.e){const v=w.k==='r'?y-r:Math.abs(y-r);if(v>w.pk)w.pk=v}
+  if(k%st===0){const j=k/st;o.t[j]=t;o.y[j]=y;o.r[j]=r;o.u[j]=ut;o.eps[j]=eps;o.yf[j]=yf;o.ym[j]=M.o}
+  step(P,ut+dl);step(M,ut)}
+ o.umax=Math.max(0,...Array.from(o.u).filter(isFinite).map(Math.abs));return o}
+let R=null,hoverT=null,pend=false;
+function run(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;
+ if(S.kdAuto){S.kd=clamp(S.Ki*S.L,0,3);ctl.kd.upd()}R={};Object.keys(NAMES).forEach(k=>R[k]=sim(k));draw();metrics()})}
+const cs=()=>getComputedStyle(document.documentElement);
+function nice(x){const e=Math.pow(10,Math.floor(Math.log10(x))),f=x/e;return(f<1.5?1:f<3?2:f<7?5:10)*e}
+function plot(cv,series,evl){
+ const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+ const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);const C=cs();const ink=C.getPropertyValue('--ink'),mute=C.getPropertyValue('--mute'),line=C.getPropertyValue('--line');
+ const m={l:44,r:10,t:30,b:22},pw=W-m.l-m.r,ph=H-m.t-m.b,T=S.Tsim;
+ const vs=series.filter(s=>s.on);let lo=1e99,hi=-1e99,bl=1e99,bh=-1e99;
+ vs.forEach(s=>{for(const v of s.d){if(!isFinite(v))continue;lo=Math.min(lo,v);hi=Math.max(hi,v);if(s.base){bl=Math.min(bl,v);bh=Math.max(bh,v)}}});
+ if(lo>hi){lo=-1;hi=1}if(bl>bh){bl=lo;bh=hi}const sp=(bh-bl)||1;lo=Math.max(lo,bl-1.5*sp);hi=Math.min(hi,bh+1.5*sp);
+ const pd=(hi-lo||1)*.06;lo-=pd;hi+=pd;
+ const X=t=>m.l+t/T*pw,Y=v=>m.t+ph-(v-lo)/(hi-lo)*ph;
+ g.font='11px system-ui,sans-serif';g.lineWidth=1;g.textBaseline='middle';
+ const ys=nice((hi-lo)/5);g.textAlign='right';
+ for(let v=Math.ceil(lo/ys)*ys;v<=hi;v+=ys){g.strokeStyle=line;g.beginPath();g.moveTo(m.l,Y(v));g.lineTo(W-m.r,Y(v));g.stroke();g.fillStyle=mute;g.fillText(+v.toFixed(6)+'',m.l-5,Y(v))}
+ const xs=nice(T/7);g.textAlign='center';for(let t=0;t<=T;t+=xs){g.fillStyle=mute;g.fillText(t+'',X(t),H-9)}
+ g.save();g.beginPath();g.rect(m.l,m.t,pw,ph);g.clip();
+ g.setLineDash([3,4]);g.strokeStyle=mute;for(const [t] of evl){g.beginPath();g.moveTo(X(t),m.t);g.lineTo(X(t),m.t+ph);g.stroke()}
+ vs.forEach(s=>{g.setLineDash(s.dash||[]);g.strokeStyle=s.c;g.lineWidth=s.w||1.8;g.beginPath();let pen=false;
+  for(let i=0;i<s.d.length;i++){const v=s.d[i];if(!isFinite(v)){pen=false;continue}const x=X(R.pid.t[i]),y=clamp(Y(v),-1e4,1e4);pen?g.lineTo(x,y):g.moveTo(x,y);pen=true}g.stroke()});
+ if(hoverT!=null){g.setLineDash([]);g.strokeStyle=ink;g.globalAlpha=.4;g.beginPath();g.moveTo(X(hoverT),m.t);g.lineTo(X(hoverT),m.t+ph);g.stroke();g.globalAlpha=1}
+ g.restore();g.setLineDash([]);
+ g.textAlign='left';g.font='11px system-ui,sans-serif';let x=m.l;const hi_=hoverT!=null?clamp(Math.round(hoverT/R.pid.dt),0,R.pid.t.length-1):-1;
+ series.forEach(s=>{if(!s.on)return;g.strokeStyle=s.c;g.lineWidth=2;g.setLineDash(s.dash||[]);g.beginPath();g.moveTo(x,12);g.lineTo(x+16,12);g.stroke();g.setLineDash([]);
+  const v=hi_>=0?s.d[hi_]:null;const txt=s.label+(v!=null?' '+(isFinite(v)?v.toFixed(3):'—'):'');g.fillStyle=ink;g.fillText(txt,x+20,12);x+=g.measureText(txt).width+34});
+ if(hoverT!=null){g.textAlign='right';g.fillStyle=mute;g.fillText('t = '+hoverT.toFixed(1)+' s',W-m.r,12)}
+ g.fillStyle=mute;g.textAlign='right';g.fillText('time (s)',W-m.r,H-9);
+ const lab={r:'setpoint step',d:'load dist.',o:'output dist.'};g.textAlign='left';g.fillStyle=mute;
+ for(const [t,k] of evl)g.fillText(lab[k],Math.min(X(t)+4,W-80),m.t+8);
+ cv._m=m}
+function draw(){if(!R)return;const C=cs(),pc=C.getPropertyValue('--pid').trim(),sc=C.getPropertyValue('--sp').trim(),rc=C.getPropertyValue('--ref').trim(),gc=C.getPropertyValue('--pred').trim(),fc=C.getPropertyValue('--fb').trim();
+ const E=evs(),evl=Object.entries(E).map(([k,t])=>[t,k]);
+ const b=R[S.cfg],anySP=['cl','wi','fsp'].some(k=>S.show[k]);const ser=f=>Object.keys(NAMES).map(k=>({label:NAMES[k],d:R[k][f],c:C.getPropertyValue(CV[k]).trim(),on:S.show[k],base:k!=='pid'||!anySP}));
+ plot($('c1'),[{label:'setpoint',d:R.pid.r,c:rc,dash:[5,4],on:true,base:true},...ser('y')],evl);
+ plot($('c2'),ser('u'),evl);
+ plot($('c3'),[{label:'plant output y',d:b.y,c:C.getPropertyValue('--ink').trim(),on:true,base:true},{label:'delay-free prediction',d:b.ym,c:gc,dash:[5,3],on:true,base:true},{label:'feedback yf',d:b.yf,c:fc,on:true,base:true},{label:'ε = y − delayed model',d:b.eps,c:pc,dash:[2,3],on:true}],evl)}
+function metrics(){const names={r:'Setpoint overshoot',d:'Load disturbance peak deviation',o:'Output disturbance peak deviation'};
+ const ks=Object.keys(NAMES).filter(k=>S.show[k]),os=ks.map(k=>R[k]);const f=x=>isFinite(x)?x.toFixed(3):'—';let h='<table><tr><th></th>'+ks.map(k=>`<th style="color:var(${CV[k]})">${NAMES[k]}</th>`).join('')+'</tr>';
+ const cell=(o,fn)=>o.div?'unstable':fn(o);
+ h+=`<tr><td>Status</td>${os.map(o=>`<td>${o.div?'diverged':'bounded'}</td>`).join('')}</tr>`;
+ h+=`<tr><td>IAE (∫|r − y| dt)</td>${os.map(o=>`<td>${cell(o,o=>f(o.iae))}</td>`).join('')}</tr>`;
+ h+=`<tr><td>Max |u|</td>${os.map(o=>`<td>${cell(o,o=>f(o.umax))}</td>`).join('')}</tr>`;
+ R.pid.W.forEach((w,j)=>{h+=`<tr><td>${names[w.k]}${w.k==='r'?' (% of step)':''}</td>${os.map(o=>`<td>${cell(o,o=>w.k==='r'?(100*o.W[j].pk/S.r).toFixed(1)+'%':f(o.W[j].pk))}</td>`).join('')}</tr>`});
+ $('met').innerHTML=h+'</table>'+(S.type==='int'?'<p class="note">Integrating plant: the classic Smith predictor cannot reject a constant load disturbance because the model never sees it, so it leaves a permanent output offset of about K·L·d (with PI control). The Watanabe–Ito and filtered configurations remove it.</p>':'')}
+['c1','c2','c3'].forEach(id=>{const c=$(id);const mv=e=>{const r=c.getBoundingClientRect(),m=c._m||{l:44,r:10};const f=(e.clientX-r.left-m.l)/(r.width-m.l-m.r);hoverT=f<0||f>1?null:f*S.Tsim;draw()};
+ c.addEventListener('pointermove',mv);c.addEventListener('pointerleave',()=>{hoverT=null;draw()})});
+const EXPL={
+pid:`<b>Conventional PID.</b> The controller acts on e = r − y, so the dead time sits inside the loop: the loop transfer C·G·e<sup>−Ls</sup> adds phase lag that grows with frequency, and the characteristic equation 1 + C·G·e<sup>−Ls</sup> = 0 is transcendental. Gains must stay low (roughly, bandwidth below 1/L), which makes both setpoint tracking and disturbance rejection slow.`,
+cl:`<b>Classic Smith predictor.</b> A model of the plant, split into a delay-free part G<sub>m</sub> and a delay e<sup>−L<sub>m</sub>s</sup>, runs in parallel with the plant. The controller sees y<sub>f</sub> = y − ŷ<sub>delayed</sub> + ŷ<sub>no delay</sub> = ŷ<sub>no delay</sub> + ε, where ε = y − ŷ<sub>delayed</sub> is the prediction error. With a perfect model ε = 0, the characteristic equation becomes 1 + C·G<sub>m</sub> = 0 (no delay), and y/r = C·G<sub>m</sub>e<sup>−Ls</sup>/(1 + C·G<sub>m</sub>): the delay only shifts the response. A disturbance appears in ε and reaches the controller after one dead time. <b>Limitation with integrators:</b> the model never sees the load d, so d → y = P·[1 + C·G<sub>m</sub>(1 − e<sup>−Ls</sup>)]/(1 + C·G<sub>m</sub>). For a PI controller this has DC gain K·L, so a step load leaves a permanent offset K·L·d.`,
+wi:`<b>Watanabe–Ito type modified predictor.</b> Same predictor, plus a second path that feeds the prediction error ε back through a gain k<sub>d</sub> and subtracts it from the controller output: u = C(r − y<sub>f</sub>) − k<sub>d</sub>·ε. For an integrator, a constant load makes ε a ramp, and this path injects the missing correction. The load response becomes P·[1 + C·G<sub>m</sub>(1 − e<sup>−Ls</sup>) − k<sub>d</sub>G<sub>m</sub>e<sup>−Ls</sup>]/(1 + C·G<sub>m</sub>). Choosing k<sub>d</sub> = K<sub>i</sub>·L cancels the 1/s term, so the offset vanishes. Setpoint tracking is unchanged when the model is exact (ε = 0). Trade-off: ε goes straight to u, so model errors and noise are amplified; reduce k<sub>d</sub> (untick “auto”) to trade rejection speed for robustness. The Matušek–Mičić design follows the same idea.`,
+fsp:`<b>Filtered Smith predictor (Normey-Rico &amp; Camacho).</b> The prediction error is filtered before it is added to the delay-free prediction: y<sub>f</sub> = ŷ<sub>no delay</sub> + F<sub>r</sub>(s)·ε. For an integrating plant F<sub>r</sub>(s) = (γs + 1)/(βs + 1)<sup>2</sup> with γ = L + 2β, which gives F<sub>r</sub>(0) = 1 and F<sub>r</sub>′(0) = L, hence 1 − F<sub>r</sub>e<sup>−Ls</sup> = O(s²). That cancels the integrator pole in the disturbance path, so a load step is rejected with zero offset. Because d → y depends only on the model (G<sub>m</sub>, L<sub>m</sub>), the zero offset holds under plant–model mismatch as long as the loop stays stable. β is the robustness knob: larger β gives a smoother, more robust, but slower disturbance response. For stable plants F<sub>r</sub> = 1/(βs + 1).`};
+const dc=document.createElement('div');dc.className='card';dc.innerHTML="<h2>Block diagram and explanation</h2><div class='tabs' id='tabs'></div><svg id='dg' class='dg' viewBox='0 0 700 310' role='img' aria-label='Block diagram of the selected control structure'></svg><div id='dgtxt' class='note'></div>";document.querySelector('.main').append(dc);
+Object.keys(NAMES).forEach(k=>{const b=document.createElement('button');b.textContent=NAMES[k];b.dataset.k=k;b.onclick=()=>{S.diag=k;renderDiag()};$('tabs').append(b)});
+function renderDiag(){const k=S.diag,sp=k!=='pid',wi=k==='wi',fs=k==='fsp';let s="<defs><marker id='ar' viewBox='0 0 8 8' refX='7' refY='4' markerWidth='7' markerHeight='7' orient='auto'><path d='M0 0L8 4L0 8z' fill='var(--ink)'/></marker></defs>";
+const ln=(p,c)=>{s+=`<polyline class='${c||''}' points='${p}'/>`};
+const bx=(x,y,w,h,t,t2,c)=>{s+=`<rect class='${c||''}' x='${x-w/2}' y='${y-h/2}' width='${w}' height='${h}' rx='4'/><text x='${x}' y='${y+(t2?-2:4)}' text-anchor='middle'>${t}</text>`+(t2?`<text class='m' x='${x}' y='${y+12}' text-anchor='middle' font-size='10'>${t2}</text>`:'')};
+const sm=(x,y)=>{s+=`<circle cx='${x}' cy='${y}' r='9'/>`};const dot=(x,y)=>{s+=`<circle class='dot' cx='${x}' cy='${y}' r='3'/>`};
+const tx=(x,y,t,c,a)=>{s+=`<text class='${c||''}' x='${x}' y='${y}' text-anchor='${a||'middle'}'>${t}</text>`};
+tx(4,84,'r(t)','','start');ln('30,90 61,90');sm(70,90);tx(58,78,'+','m');tx(84,110,'−','m');ln('79,90 110,90');bx(157,90,94,40,'C(s)','PID × filter');
+if(wi){ln('204,90 219,90');sm(228,90);ln('237,90 296,90')}else ln('204,90 296,90');
+tx(262,78,'u','m');dot(262,90);sm(305,90);ln('305,40 305,81');tx(305,32,'load disturbance d');ln('314,90 345,90');bx(410,90,130,44,'G(s)·e^(−Ls)','real plant');ln('475,90 521,90');sm(530,90);ln('530,40 530,81');tx(530,32,'output disturbance d_o');ln('539,90 690,90');tx(678,80,'y(t)');dot(590,90);
+if(!sp)ln('590,90 590,250 70,250 70,99');else{
+ln('262,90 262,170 295,170');bx(340,170,90,40,'Gm(s)','delay-free model');ln('385,170 450,170');dot(415,170);bx(490,170,80,36,'e^(−Lm·s)','model delay');ln('530,170 560,170 560,241');
+ln('590,90 590,250 569,250');sm(560,250);tx(548,236,'−','m');
+if(fs){ln('551,250 522,250');bx(480,250,84,34,'Fr(s)','robustness filter','h');ln('438,250 424,250')}else ln('551,250 424,250');
+sm(415,250);ln('415,170 415,241');ln('406,250 70,250 70,99');tx(537,243,'ε','m');tx(330,270,fs?'y_f = ŷ_nd + Fr·ε':'y_f = ŷ_nd + ε','m');tx(340,208,'Smith predictor (model inside the controller)','m');
+if(wi){dot(500,250);ln('500,250 500,285 228,285 228,208','x n');bx(228,195,44,26,'kd','','h');ln('228,182 228,99','x');tx(240,112,'−','m')}}
+$('dg').innerHTML=s;$('dgtxt').innerHTML=EXPL[k];document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k))}
+addEventListener('resize',draw);
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+sync();run();
+</script><script src="../assets/labs.js"></script>
+<script src="../assets/lab-nav.js"></script>
+</body></html>

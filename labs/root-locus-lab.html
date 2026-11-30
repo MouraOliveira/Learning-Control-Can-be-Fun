@@ -1,0 +1,2274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Root Locus Lab: P, PI, PD and PID design</title>
+<meta name="description" content="Interactive root-locus laboratory: pick a plant, add a P, PI, PD or PID controller, move the gain and watch the closed-loop poles and step response.">
+<meta name="lab-los" content="LO1 predict start and end points of the locus as K goes from 0 to infinity; LO2 apply the construction rules and the angle and magnitude conditions; LO3 relate pole locations to step-response specs and choose K; LO4 find the range of K for stability; LO5 explain how PI, PD and PID reshape the locus and design a controller that meets specs">
+<meta name="color-scheme" content="light dark">
+<style>
+:root {
+  --table: #E3E9E7; --paper: #F4F7F6; --vellum: #EEF2F1;
+  --grid-minor: #DCE4E2; --grid-major: #C2D0CD; --axis: #6E8088;
+  --ink: #1B2833; --ink-2: #46575F; --ink-3: #67777F; --rule: #C6D1CF; --field: #FFFFFF;
+  --locus: #2747C9; --ctrl: #B0287A; --pole: #C46A00; --good: #1E8A6E; --bad: #B3261E; --warn: #7D5800; --pin: #8D9AA0;
+  --wash-good: rgba(30,138,110,.11); --wash-locus: rgba(39,71,201,.08); --on-accent: #FFFFFF;
+  --ui: "Bahnschrift", "DIN Alternate", "DIN Next LT Pro", "D-DIN", "Barlow", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
+  --prose: "Charter", "Bitstream Charter", "Iowan Old Style", "Sitka Text", Cambria, Georgia, serif;
+  --math: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Charter", "Bitstream Charter", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --table: #0F1820; --paper: #192734; --vellum: #15212B;
+    --grid-minor: #1D2C37; --grid-major: #293B48; --axis: #7F919B;
+    --ink: #D8E2E7; --ink-2: #AAB8BF; --ink-3: #8798A1; --rule: #2E3F4B; --field: #101B23;
+    --locus: #6A88F0; --ctrl: #DB5C9C; --pole: #C98A26; --good: #2BA885; --bad: #E5675C; --warn: #D4B04A; --pin: #6F7F88;
+    --wash-good: rgba(43,168,133,.13); --wash-locus: rgba(106,136,240,.10); --on-accent: #0F1820;
+  }
+}
+:root[data-theme=dark] { color-scheme: dark; --table: #0F1820; --paper: #192734; --vellum: #15212B;     --grid-minor: #1D2C37; --grid-major: #293B48; --axis: #7F919B;     --ink: #D8E2E7; --ink-2: #AAB8BF; --ink-3: #8798A1; --rule: #2E3F4B; --field: #101B23;     --locus: #6A88F0; --ctrl: #DB5C9C; --pole: #C98A26; --good: #2BA885; --bad: #E5675C; --warn: #D4B04A; --pin: #6F7F88;     --wash-good: rgba(43,168,133,.13); --wash-locus: rgba(106,136,240,.10); --on-accent: #0F1820; }
+:root[data-theme=light] { color-scheme: light; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--table); color: var(--ink); font: 15px/1.45 var(--ui); font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--locus); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+var, .m { font-family: var(--math); font-style: italic; }
+.m-up { font-family: var(--math); font-style: normal; }
+
+/* ---------- header ---------- */
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 32px; padding: 22px 28px 14px; }
+.top h1 { margin: 0; font-size: 34px; line-height: 1; font-weight: 600; letter-spacing: -0.01em; }
+.top h1 small { display: block; margin-top: 6px; font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--ink-2); }
+.top .goal { flex: 1 1 420px; max-width: 72ch; margin: 0; font: 16px/1.55 var(--prose); color: var(--ink-2); }
+.top .goal strong { color: var(--ink); font-weight: 600; }
+.top .actions { display: flex; gap: 8px; }
+
+/* ---------- layout ---------- */
+.lab { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; padding: 0 28px 18px; align-items: start; }
+.controls { background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 18px 16px; }
+.work { display: grid; gap: 18px; min-width: 0; }
+.lower { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 18px; }
+@media (max-width: 1080px) { .lower { grid-template-columns: 1fr; } }
+@media (max-width: 900px) {
+  .lab { grid-template-columns: 1fr; padding: 0 12px 14px; }
+  .controls { order: 2; }
+  .top { padding: 16px 14px 10px; }
+  .top h1 { font-size: 28px; }
+  .tabs-wrap { margin: 0 12px 24px !important; }
+}
+
+/* ---------- control sections ---------- */
+.ctl { padding: 14px 0 4px; border-top: 1px solid var(--rule); }
+.ctl:first-child { border-top: 0; }
+.ctl h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+.ctl p.note { margin: 6px 0 0; font: 13.5px/1.5 var(--prose); color: var(--ink-2); }
+.ctl label.row, .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+select, input[type=number], input[type=text] { background: var(--field); border: 1px solid var(--rule); border-radius: 4px; padding: 5px 7px; min-height: 32px; }
+select { width: 100%; }
+input[type=number] { width: 84px; text-align: right; }
+input[type=text] { width: 100%; }
+input[type=range] { flex: 1; min-width: 0; accent-color: var(--locus); height: 28px; }
+input[type=checkbox] { accent-color: var(--locus); width: 16px; height: 16px; margin: 2px 0 0; flex: none; }
+.formula { margin: 8px 0 2px; font-family: var(--math); font-size: 16px; line-height: 1.3; overflow-x: auto; white-space: nowrap; padding-bottom: 2px; }
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 2px; }
+.frac > span:first-child { border-bottom: 1px solid currentColor; padding: 0 3px 1px; }
+.frac > span:last-child { padding: 1px 3px 0; }
+.ctrl-color { color: var(--ctrl); }
+
+.seg { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--rule); border-radius: 5px; overflow: hidden; background: var(--field); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label { text-align: center; padding: 7px 0; cursor: pointer; font-weight: 600; border-left: 1px solid var(--rule); }
+.seg label:first-of-type { border-left: 0; }
+.seg input:checked + label { background: var(--ctrl); color: var(--on-accent); }
+.seg input:focus-visible + label { outline: 2px solid var(--locus); outline-offset: -3px; }
+.knob { margin: 10px 0 4px; }
+.knob .lbl { display: flex; justify-content: space-between; font-size: 14px; color: var(--ink-2); }
+.gains { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 10px; font-size: 13px; }
+.gains div { background: var(--vellum); border-radius: 4px; padding: 4px 6px; }
+.gains b { display: block; font-size: 15px; font-weight: 600; color: var(--ink); }
+.gains span { color: var(--ink-2); }
+.spec-row { display: grid; grid-template-columns: 18px 1fr 84px 22px; align-items: center; gap: 8px; margin: 7px 0; font-size: 14px; }
+.spec-row .u { color: var(--ink-3); }
+.err { color: var(--bad); font-size: 13.5px; margin: 6px 0 0; min-height: 0; }
+.checks label { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; font-size: 14px; cursor: pointer; }
+
+.btn { border: 1px solid var(--rule); background: var(--field); border-radius: 4px; padding: 6px 12px; min-height: 32px; cursor: pointer; font-weight: 500; }
+.btn:hover { border-color: var(--ink-3); }
+.btn.primary { background: var(--locus); border-color: var(--locus); color: var(--on-accent); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.quiet { background: transparent; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* ---------- drawing sheet (s-plane) ---------- */
+.sheet { background: var(--paper); border: 2px solid var(--ink); border-radius: 2px; box-shadow: 0 0 0 4px var(--paper), 0 0 0 5px var(--rule); margin: 5px; }
+.sheet-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 12px; border-bottom: 1px solid var(--ink); }
+.sheet-bar h2 { margin: 0; font-size: 16px; font-weight: 600; margin-right: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend svg { overflow: visible; }
+.zoom { display: flex; gap: 4px; }
+.zoom .btn { padding: 2px 9px; min-height: 28px; min-width: 32px; }
+.canvas-box { position: relative; }
+#splane { display: block; width: 100%; height: 520px; touch-action: none; cursor: crosshair; background: var(--vellum); }
+@media (max-width: 900px) { #splane { height: 400px; } }
+.tip { position: absolute; pointer-events: none; background: var(--paper); border: 1px solid var(--ink-3); border-radius: 4px; padding: 5px 8px; font-size: 13px; line-height: 1.35; max-width: 260px; box-shadow: 0 2px 8px rgba(0,0,0,.12); display: none; z-index: 3; }
+.tip b { font-weight: 600; }
+.gain-strip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px 14px; padding: 10px 12px; border-top: 1px solid var(--ink); }
+.gain-strip label { font-family: var(--math); font-style: italic; font-size: 20px; }
+.gain-strip input[type=number] { width: 104px; font-size: 16px; }
+.canvas-help { padding: 6px 12px; font: 13px/1.45 var(--prose); color: var(--ink-2); border-top: 1px solid var(--rule); }
+.titleblock { display: grid; grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr)); border-top: 2px solid var(--ink); }
+.titleblock > div { padding: 6px 10px 8px; border-left: 1px solid var(--ink); min-width: 0; }
+.titleblock > div:first-child { border-left: 0; }
+.titleblock .k { font-size: 12px; color: var(--ink-3); }
+.titleblock .v { font-size: 16px; font-weight: 600; overflow-x: auto; }
+.titleblock .v.formula { font-weight: 400; margin: 0; font-size: 17px; }
+@media (max-width: 760px) {
+  .titleblock { grid-template-columns: 1fr 1fr; }
+  .titleblock > div:first-child { grid-column: 1 / -1; }
+  .titleblock > div:nth-child(2) { border-left: 0; }
+  .titleblock > div:nth-child(n+2) { border-top: 1px solid var(--ink); }
+  .gain-strip { grid-template-columns: auto minmax(0,1fr) auto; }
+  .gain-strip .btn { grid-column: 1 / -1; }
+}
+.status { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.status.stable { color: var(--good); } .status.unstable { color: var(--bad); } .status.marginal { color: var(--warn); }
+
+/* ---------- panels ---------- */
+.panel { background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 12px 14px 14px; min-width: 0; }
+.panel h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+.panel h3 { margin: 14px 0 4px; font-size: 14.5px; font-weight: 600; }
+#step { display: block; width: 100%; height: 300px; background: var(--vellum); border-radius: 3px; touch-action: pan-y; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 600; color: var(--ink-2); font-size: 13px; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+td.nw { white-space: nowrap; }
+#metricTable td:first-child { min-width: 6.5em; }
+.table-scroll { overflow-x: auto; }
+@media (max-width: 420px) { #metricTable th, #metricTable td { padding: 4px 3px; font-size: 13px; } #metricTable td:first-child { min-width: 0; } }
+tr.dom td { font-weight: 600; }
+.tag { display: inline-block; font-size: 12px; padding: 0 5px; border-radius: 3px; background: var(--wash-locus); color: var(--locus); font-weight: 600; }
+.ok { color: var(--good); font-weight: 600; } .no { color: var(--bad); font-weight: 600; }
+.muted { color: var(--ink-3); }
+.testpanel { margin-top: 10px; padding: 8px 10px; background: var(--vellum); border-radius: 4px; }
+.testpanel[hidden] { display: none; }
+.verdict { font: 14px/1.5 var(--prose); margin: 6px 0; }
+
+/* ---------- mission banner ---------- */
+.mission-bar { background: var(--paper); border: 1px solid var(--rule); border-left: 5px solid var(--ctrl); border-radius: 6px; padding: 10px 14px 12px; }
+.mission-bar[hidden] { display: none; }
+.mission-bar .mh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.mission-bar h2 { margin: 0; font-size: 17px; font-weight: 600; margin-right: auto; }
+.mission-bar p { margin: 6px 0; font: 15px/1.55 var(--prose); max-width: 80ch; }
+.checklist { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; }
+.checklist li::before { content: "○"; display: inline-block; width: 1.2em; color: var(--ink-3); }
+.checklist li.done::before { content: "✓"; color: var(--good); font-weight: 700; }
+.checklist li.done { color: var(--good); }
+.hint, .debrief { font: 14.5px/1.55 var(--prose); padding: 6px 10px; border-radius: 4px; margin: 6px 0 0; max-width: 80ch; }
+.hint { background: var(--vellum); }
+.debrief { background: var(--wash-good); border-left: 3px solid var(--good); }
+
+/* ---------- tabs ---------- */
+.tabs-wrap { margin: 0 28px 28px; background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; }
+[role=tablist] { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--rule); padding: 0 8px; }
+[role=tab] { border: 0; background: none; padding: 12px 14px 10px; font-size: 15.5px; font-weight: 600; color: var(--ink-2); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+[role=tab][aria-selected=true] { color: var(--ink); border-bottom-color: var(--ctrl); }
+[role=tabpanel] { padding: 16px 20px 22px; }
+[role=tabpanel][hidden] { display: none; }
+.prose { font: 16px/1.6 var(--prose); max-width: 76ch; }
+.prose h3 { font: 600 17px/1.3 var(--ui); margin: 22px 0 6px; }
+.prose p { margin: 6px 0 10px; }
+.prose ul, .prose ol { padding-left: 1.3em; margin: 6px 0 10px; }
+.prose li { margin: 3px 0; }
+.eq { display: block; font-family: var(--math); font-size: 18px; margin: 8px 0 10px 1.2em; }
+.missions { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px 22px; counter-reset: m; }
+.missions li { counter-increment: m; padding: 4px 0 8px 40px; position: relative; }
+.missions li::before { content: counter(m); position: absolute; left: 0; top: 2px; width: 28px; height: 28px; border: 2px solid var(--ink); border-radius: 50%; display: grid; place-items: center; font-weight: 600; }
+.missions li.done::before { content: "✓"; border-color: var(--good); color: var(--good); }
+.missions h3 { margin: 0 0 2px; font-size: 16px; font-weight: 600; }
+.missions p { margin: 2px 0 8px; font: 14.5px/1.5 var(--prose); color: var(--ink-2); }
+.lo { font-size: 12px; color: var(--ink-3); }
+.rules { list-style: none; padding: 0; margin: 10px 0 0; counter-reset: r; max-width: 90ch; }
+.rules > li { counter-increment: r; display: grid; grid-template-columns: 30px 1fr; gap: 2px 10px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.rules > li::before { content: counter(r); font-weight: 600; font-size: 18px; color: var(--ink-3); grid-row: span 3; }
+.rules h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.rules .stmt { font: 15px/1.55 var(--prose); color: var(--ink-2); margin: 2px 0; }
+.rules .val { font-size: 15px; }
+.rules .val .btn { padding: 2px 10px; min-height: 28px; }
+.quiz-summary { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 12px; font-size: 14px; }
+.q { border: 0; border-top: 1px solid var(--rule); margin: 0; padding: 12px 0; max-width: 80ch; }
+.q legend { padding: 0; font: 16px/1.5 var(--prose); margin-bottom: 6px; }
+.q legend .lo { font-family: var(--ui); margin-right: 6px; }
+.q label { display: flex; gap: 8px; align-items: baseline; margin: 4px 0; font: 15px/1.45 var(--prose); cursor: pointer; }
+.q .fb { font: 14.5px/1.5 var(--prose); margin: 6px 0 0; }
+footer { padding: 0 28px 28px; font: 13px/1.5 var(--prose); color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Root Locus Lab<small>P, PI, PD and PID design in the s-plane</small></h1>
+  <p class="goal"><strong>Goal:</strong> see where the closed-loop poles go as the gain <var>K</var> rises from 0 to ∞, check the rules for drawing the locus, then add a controller and reshape the locus until the step response meets its spec. Click the locus to pick a gain; click anywhere else to test the angle condition.</p>
+  <div class="actions"><button class="btn" id="resetLab" type="button">Reset lab</button></div>
+</header>
+
+<div class="lab">
+  <aside class="controls" aria-label="Lab controls">
+    <section class="ctl" aria-labelledby="h-plant">
+      <h2 id="h-plant">Plant</h2>
+      <label class="sr-only" for="model">Plant model</label>
+      <select id="model"></select>
+      <div class="formula" id="plantFormula" aria-live="polite"></div>
+      <p class="note" id="plantDesc"></p>
+      <div id="customBox" hidden>
+        <label class="row" for="cPoles" style="display:block;margin-top:10px">Poles <span class="muted">(e.g. 0, −1, −2±3j)</span></label>
+        <input type="text" id="cPoles" value="0, -1, -4" autocomplete="off" spellcheck="false">
+        <label class="row" for="cZeros" style="display:block;margin-top:8px">Zeros <span class="muted">(leave empty for none)</span></label>
+        <input type="text" id="cZeros" value="" autocomplete="off" spellcheck="false">
+        <label class="row" for="cGain" style="margin-top:8px">Plant gain <var>k<sub>g</sub></var> <input type="number" id="cGain" value="1" min="0.001" max="1000" step="any"></label>
+        <div class="btn-row"><button class="btn primary" type="button" id="cApply">Use this plant</button></div>
+        <p class="err" id="cErr" role="alert"></p>
+      </div>
+    </section>
+
+    <section class="ctl" aria-labelledby="h-ctrl">
+      <h2 id="h-ctrl">Controller</h2>
+      <div class="seg" role="radiogroup" aria-label="Controller type">
+        <input type="radio" name="ctrl" id="ct-P" value="P" checked><label for="ct-P">P</label>
+        <input type="radio" name="ctrl" id="ct-PI" value="PI"><label for="ct-PI">PI</label>
+        <input type="radio" name="ctrl" id="ct-PD" value="PD"><label for="ct-PD">PD</label>
+        <input type="radio" name="ctrl" id="ct-PID" value="PID"><label for="ct-PID">PID</label>
+      </div>
+      <div class="formula" id="ctrlFormula"></div>
+      <div id="zeroKnobs"></div>
+      <div class="gains" id="gains" aria-live="polite"></div>
+      <p class="note" id="ctrlNote"></p>
+    </section>
+
+    <section class="ctl" aria-labelledby="h-spec">
+      <h2 id="h-spec">Specification</h2>
+      <div class="spec-row"><input type="checkbox" id="specOsOn" checked aria-label="Use the overshoot limit"><label for="specOs">Max overshoot</label><input type="number" id="specOs" value="10" min="1" max="60" step="0.5"><span class="u">%</span></div>
+      <div class="spec-row"><input type="checkbox" id="specTsOn" checked aria-label="Use the settling-time limit"><label for="specTs">Max settling time (2 %)</label><input type="number" id="specTs" value="4" min="0.2" max="30" step="0.1"><span class="u">s</span></div>
+      <div class="spec-row"><input type="checkbox" id="specEssOn" aria-label="Use the steady-state error limit"><label for="specEss">Max step error</label><input type="number" id="specEss" value="2" min="0" max="50" step="0.5"><span class="u">%</span></div>
+      <p class="note" id="specNote"></p>
+    </section>
+
+    <section class="ctl checks" aria-labelledby="h-disp">
+      <h2 id="h-disp">Show on the s-plane</h2>
+      <label><input type="checkbox" id="shRules" checked><span>Rule overlays (asymptotes, break points, jω crossings, departure angles)</span></label>
+      <label><input type="checkbox" id="shArrows" checked><span>Arrows in the direction of increasing <var>K</var></span></label>
+      <label><input type="checkbox" id="shSpec" checked><span>Region that meets the spec</span></label>
+      <label><input type="checkbox" id="shGrid"><span>Damping grid (lines of constant ζ, circles of constant ω<sub>n</sub>)</span></label>
+      <label><input type="checkbox" id="shVectors" checked><span>Test-point vectors and angles</span></label>
+    </section>
+
+    <section class="ctl" aria-labelledby="h-cmp">
+      <h2 id="h-cmp">Compare designs</h2>
+      <p class="note" style="margin-top:0">Pin the current design, then change the controller: the pinned locus and step response stay on screen in grey.</p>
+      <div class="btn-row"><button class="btn" id="pinBtn" type="button">Pin this design</button><button class="btn quiet" id="unpinBtn" type="button" disabled>Clear pin</button></div>
+      <p class="note" id="pinLabel"></p>
+    </section>
+  </aside>
+
+  <main class="work" id="work">
+    <section class="mission-bar" id="missionBar" hidden aria-live="polite"></section>
+
+    <section class="sheet" aria-labelledby="h-splane">
+      <div class="sheet-bar">
+        <h2 id="h-splane">s-plane</h2>
+        <div class="legend" id="spLegend"></div>
+        <div class="zoom" role="group" aria-label="Zoom the s-plane">
+          <button class="btn" type="button" id="zoomOut" aria-label="Zoom out">−</button>
+          <button class="btn" type="button" id="zoomIn" aria-label="Zoom in">+</button>
+          <button class="btn" type="button" id="zoomFit">Fit</button>
+        </div>
+      </div>
+      <div class="canvas-box">
+        <canvas id="splane" tabindex="0" role="img" aria-label="Root locus in the s-plane"></canvas>
+        <div class="tip" id="spTip" role="status"></div>
+      </div>
+      <div class="gain-strip">
+        <label for="kSlider">K</label>
+        <input type="range" id="kSlider" min="0" max="1000" step="1" aria-describedby="kHelp">
+        <input type="number" id="kNum" min="0.001" max="100000" step="any" aria-label="Gain K, type a value">
+        <button class="btn primary" type="button" id="sweepBtn" aria-pressed="false">Sweep K from 0 to ∞</button>
+      </div>
+      <p class="canvas-help" id="kHelp">Drag an orange closed-loop pole along the locus, or a magenta controller zero along the real axis. Drag empty paper to pan. Keyboard: focus the plot, move the test point with the arrow keys (Shift for bigger steps), Enter sets <var>K</var> at a point on the locus, S snaps to the nearest locus point, Esc clears it, + and − zoom.</p>
+      <div class="titleblock" aria-label="Design summary">
+        <div><div class="k">Loop transfer function</div><div class="v formula" id="tbL"></div></div>
+        <div><div class="k">Root-locus gain</div><div class="v" id="tbK"></div></div>
+        <div><div class="k">Closed loop</div><div class="v" id="tbCls"></div></div>
+        <div><div class="k">Stable for</div><div class="v" id="tbRange"></div></div>
+      </div>
+    </section>
+
+    <div class="lower">
+      <section class="panel" aria-labelledby="h-step">
+        <h2 id="h-step">Closed-loop step response</h2>
+        <div class="legend" id="stepLegend" style="margin-bottom:6px"></div>
+        <div class="canvas-box">
+          <canvas id="step" tabindex="0" role="img" aria-label="Closed-loop step response"></canvas>
+          <div class="tip" id="stTip"></div>
+        </div>
+        <p class="note muted" style="font:13px/1.45 var(--prose);margin:6px 0 0">Unit step reference <var>r</var>(<var>t</var>) = 1. Shaded band: ±2 % of the final value. Green dashed lines: the spec limits.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="h-read">
+        <h2 id="h-read">Closed-loop readout</h2>
+        <table id="poleTable" aria-label="Closed-loop poles"></table>
+        <h3>Step response vs. spec</h3>
+        <div class="table-scroll"><table id="metricTable" aria-label="Step response metrics"></table></div>
+        <div class="testpanel" id="testPanel" hidden aria-live="polite"></div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<section class="tabs-wrap" aria-label="Activities and notes">
+  <div role="tablist" aria-label="Lab sections">
+    <button role="tab" id="tab-missions" aria-controls="pan-missions" aria-selected="true">Guided missions</button>
+    <button role="tab" id="tab-rules" aria-controls="pan-rules" aria-selected="false" tabindex="-1">Construction rules</button>
+    <button role="tab" id="tab-quiz" aria-controls="pan-quiz" aria-selected="false" tabindex="-1">Self-check</button>
+    <button role="tab" id="tab-theory" aria-controls="pan-theory" aria-selected="false" tabindex="-1">Theory notes</button>
+  </div>
+  <div role="tabpanel" id="pan-missions" aria-labelledby="tab-missions">
+    <p class="prose" style="margin-top:0">Each mission loads a plant and a starting controller. The checklist above the s-plane ticks itself as you work; when every item is ticked, a short debrief explains what happened.</p>
+    <ol class="missions" id="missionList"></ol>
+  </div>
+  <div role="tabpanel" id="pan-rules" aria-labelledby="tab-rules" hidden>
+    <div class="row" style="flex-wrap:wrap;gap:10px 18px">
+      <label class="row" style="margin:0"><input type="checkbox" id="predictMode"><span>Predict first: hide the values and overlays until I reveal them</span></label>
+      <button class="btn" type="button" id="revealAll">Reveal all</button>
+    </div>
+    <p class="prose muted" id="rulesFor" style="margin:8px 0 0"></p>
+    <ol class="rules" id="rulesList"></ol>
+  </div>
+  <div role="tabpanel" id="pan-quiz" aria-labelledby="tab-quiz" hidden>
+    <div class="quiz-summary" id="quizSummary" aria-live="polite"></div>
+    <div id="quiz"></div>
+  </div>
+  <div role="tabpanel" id="pan-theory" aria-labelledby="tab-theory" hidden>
+    <div class="prose" id="theory">
+      <h3>The loop and its characteristic equation</h3>
+      <p>The lab uses unity negative feedback around a plant <var>G</var>(<var>s</var>) and a controller <var>C</var>(<var>s</var>). Write the loop transfer function with monic polynomials and one gain:</p>
+      <span class="eq">L(s) = C(s) G(s) = K · N(s) / D(s)</span>
+      <p>The closed-loop poles are the roots of 1 + <var>L</var>(<var>s</var>) = 0, that is</p>
+      <span class="eq">D(s) + K · N(s) = 0.</span>
+      <p>The root locus is the set of all these roots as <var>K</var> runs from 0 to ∞. At <var>K</var> = 0 they are the roots of <var>D</var> (the open-loop poles); as <var>K</var> → ∞ they approach the roots of <var>N</var> (the open-loop zeros) or go to infinity.</p>
+      <h3>Angle and magnitude conditions</h3>
+      <p>A point <var>s</var> is on the locus exactly when the angles add up to an odd multiple of 180°:</p>
+      <span class="eq">Σ ∠(s − z<sub>i</sub>) − Σ ∠(s − p<sub>j</sub>) = ±180°, ±540°, …</span>
+      <p>The gain that puts a closed-loop pole at that point then follows from the magnitude condition:</p>
+      <span class="eq">K = Π |s − p<sub>j</sub>| / Π |s − z<sub>i</sub>|.</span>
+      <p>The test-point tool on the s-plane does both calculations for any point you click.</p>
+      <h3>Rules for sketching the locus</h3>
+      <ol>
+        <li>There are <var>n</var> branches (one per open-loop pole). They start at the poles; <var>m</var> of them end at the zeros and <var>n</var> − <var>m</var> go to infinity.</li>
+        <li>A point on the real axis is on the locus if the number of real poles and zeros to its right is odd.</li>
+        <li>The branches that go to infinity follow asymptotes at angles (2<var>k</var> + 1)·180° / (<var>n</var> − <var>m</var>), which meet the real axis at σ<sub>a</sub> = (Σ<var>p</var> − Σ<var>z</var>) / (<var>n</var> − <var>m</var>).</li>
+        <li>Break-away and break-in points satisfy d<var>K</var>/d<var>s</var> = 0, i.e. <var>D′N</var> − <var>DN′</var> = 0, with <var>K</var> real and positive.</li>
+        <li>The jω-axis crossings come from setting <var>s</var> = jω in <var>D</var>(<var>s</var>) + <var>K N</var>(<var>s</var>) = 0 (or from the Routh array).</li>
+        <li>A branch leaves a complex pole at θ<sub>dep</sub> = 180° + Σ∠(zeros) − Σ∠(other poles), measured at that pole; it arrives at a complex zero at θ<sub>arr</sub> = 180° + Σ∠(poles) − Σ∠(other zeros).</li>
+      </ol>
+      <h3>From pole locations to the step response</h3>
+      <p>For a dominant pair <var>s</var> = −ζω<sub>n</sub> ± jω<sub>n</sub>√(1 − ζ²) the second-order formulas give</p>
+      <span class="eq">%OS = 100 · e<sup>−ζπ/√(1−ζ²)</sup>,  T<sub>s</sub> ≈ 4 / (ζω<sub>n</sub>),  T<sub>p</sub> = π / ω<sub>d</sub>.</span>
+      <p>So an overshoot limit is a minimum damping ratio (a wedge around the negative real axis), and a settling-time limit is a minimum distance −Re(<var>s</var>) ≥ 4 / <var>T</var><sub>s</sub> from the jω axis. The green region on the s-plane is where both hold. These formulas are only estimates when the loop has extra poles or closed-loop zeros close to the dominant pair; the readout shows the estimate next to the simulated value so you can see when they disagree.</p>
+      <h3>What each controller does to the locus</h3>
+      <table style="font-family:var(--prose);font-size:15px;margin:6px 0 12px">
+        <thead><tr><th>Controller</th><th>C(s)</th><th>Added to L(s)</th><th>Typical effect</th></tr></thead>
+        <tbody>
+          <tr><td>P</td><td><var>K<sub>p</sub></var></td><td>nothing: only the gain moves</td><td>Trades speed against damping along a fixed locus.</td></tr>
+          <tr><td>PI</td><td><var>K<sub>p</sub></var> + <var>K<sub>i</sub></var>/<var>s</var></td><td>a pole at 0 and a zero at −<var>K<sub>i</sub></var>/<var>K<sub>p</sub></var></td><td>Raises the system type, so step error goes to zero. A zero near the origin leaves the rest of the locus almost unchanged but adds a slow tail.</td></tr>
+          <tr><td>PD</td><td><var>K<sub>p</sub></var> + <var>K<sub>d</sub></var> <var>s</var></td><td>a zero at −<var>K<sub>p</sub></var>/<var>K<sub>d</sub></var></td><td>Adds phase lead and pulls the branches left: faster, better damped, more stable. Does not remove step error.</td></tr>
+          <tr><td>PID</td><td><var>K<sub>p</sub></var> + <var>K<sub>i</sub></var>/<var>s</var> + <var>K<sub>d</sub></var> <var>s</var></td><td>a pole at 0 and two zeros (real or complex)</td><td>Combines both: zero step error and a reshaped, faster locus.</td></tr>
+        </tbody>
+      </table>
+      <h3>Things to keep in mind</h3>
+      <ul>
+        <li>The PD and PID controllers here use an ideal derivative. Real controllers add a filter pole, for example <var>K<sub>d</sub> s</var> / (1 + <var>s</var>/<var>N</var>), placed well to the left of the dominant poles.</li>
+        <li>A controller zero that exactly cancels a plant pole removes that mode from the reference-to-output response, but the mode is still there: a disturbance at the plant input will excite it.</li>
+        <li>The lab draws the locus for positive <var>K</var> only (the 180° locus), and assumes the plant is entered with a positive gain.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>Root Locus Lab. Everything is computed in your browser: the closed-loop poles are found numerically for each <var>K</var>, and the step response is simulated exactly for a step input. Nothing is stored or sent anywhere.</footer>
+<div class="sr-only" id="announce" aria-live="polite"></div>
+<script>
+/* ===== Root-locus numerical core (pure functions, no DOM) ===== */
+(function (root) {
+  'use strict';
+  const EPS = 1e-12;
+
+  /* ---- complex helpers: complex numbers are {re, im} ---- */
+  const cx = (re, im = 0) => ({ re, im });
+  const cabs = (z) => Math.hypot(z.re, z.im);
+  const carg = (z) => Math.atan2(z.im, z.re);
+  const csub = (a, b) => cx(a.re - b.re, a.im - b.im);
+  const cmul = (a, b) => cx(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
+  const cdiv = (a, b) => {
+    const d = b.re * b.re + b.im * b.im;
+    return cx((a.re * b.re + a.im * b.im) / d, (a.im * b.re - a.re * b.im) / d);
+  };
+
+  /* ---- real polynomials, ascending coefficients: a[0] + a[1] s + ... ---- */
+  function trim(a, rel = 1e-14) {
+    const m = Math.max(1e-300, ...a.map(Math.abs));
+    let n = a.length;
+    while (n > 1 && Math.abs(a[n - 1]) <= rel * m) n--;
+    return a.slice(0, n);
+  }
+  function pmul(a, b) {
+    const r = new Array(a.length + b.length - 1).fill(0);
+    for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) r[i + j] += a[i] * b[j];
+    return r;
+  }
+  function padd(a, b) {
+    const n = Math.max(a.length, b.length), r = new Array(n);
+    for (let i = 0; i < n; i++) r[i] = (a[i] || 0) + (b[i] || 0);
+    return r;
+  }
+  const pscale = (a, k) => a.map((c) => c * k);
+  const psub = (a, b) => padd(a, pscale(b, -1));
+  function pderiv(a) {
+    if (a.length <= 1) return [0];
+    const r = new Array(a.length - 1);
+    for (let i = 1; i < a.length; i++) r[i - 1] = i * a[i];
+    return r;
+  }
+  const deg = (a) => trim(a).length - 1;
+  /** Monic real polynomial with the given (conjugate-symmetric) roots. */
+  function fromRoots(rs) {
+    let re = [1], im = [0];
+    for (const r of rs) {
+      const nr = new Array(re.length + 1).fill(0), ni = new Array(re.length + 1).fill(0);
+      for (let i = 0; i < re.length; i++) {
+        // multiply by (s - r)
+        nr[i + 1] += re[i]; ni[i + 1] += im[i];
+        nr[i] -= re[i] * r.re - im[i] * r.im;
+        ni[i] -= re[i] * r.im + im[i] * r.re;
+      }
+      re = nr; im = ni;
+    }
+    return re; // imaginary parts cancel for conjugate-symmetric root sets
+  }
+  /** Evaluate p(z) and p'(z) at complex z (Horner). */
+  function evalPD(a, zr, zi) {
+    let pr = a[a.length - 1], pi = 0, dr = 0, di = 0;
+    for (let k = a.length - 2; k >= 0; k--) {
+      const ndr = dr * zr - di * zi + pr, ndi = dr * zi + di * zr + pi;
+      dr = ndr; di = ndi;
+      const npr = pr * zr - pi * zi + a[k], npi = pr * zi + pi * zr;
+      pr = npr; pi = npi;
+    }
+    return [pr, pi, dr, di];
+  }
+  function peval(a, z) {
+    const v = evalPD(a, z.re, z.im);
+    return cx(v[0], v[1]);
+  }
+
+  /** All complex roots of a real polynomial (Aberth–Ehrlich, optional warm start). */
+  function roots(a0, guess) {
+    const r = rootsAberth(a0, guess);
+    if (!guess) return r;
+    // verify the warm-started result; fall back to a cold start if it is poor
+    const a = trim(a0);
+    for (const z of r) {
+      const v = evalPD(a, z.re, z.im);
+      let sc = 0, pw = 1;
+      const az = cabs(z);
+      for (let k = 0; k < a.length; k++) { sc += Math.abs(a[k]) * pw; pw *= az; }
+      if (Math.hypot(v[0], v[1]) > 1e-9 * sc) return rootsAberth(a0, null);
+    }
+    return r;
+  }
+  function rootsAberth(a0, guess) {
+    let a = trim(a0);
+    let n = a.length - 1;
+    if (n <= 0) return [];
+    const lead = a[n];
+    a = a.map((c) => c / lead);
+    // strip exact zero roots
+    const out = [];
+    while (n > 0 && a[0] === 0) { out.push(cx(0, 0)); a = a.slice(1); n--; }
+    if (n === 0) return out;
+    if (n === 1) { out.push(cx(-a[0], 0)); return out; }
+    if (n === 2) {
+      const b = a[1], c = a[0], disc = b * b - 4 * c;
+      if (disc >= 0) {
+        const q = -0.5 * (b + (b >= 0 ? 1 : -1) * Math.sqrt(disc));
+        const r1 = q, r2 = q !== 0 ? c / q : 0;
+        out.push(cx(r1, 0), cx(r2, 0));
+      } else {
+        const s = Math.sqrt(-disc) / 2;
+        out.push(cx(-b / 2, s), cx(-b / 2, -s));
+      }
+      return out;
+    }
+    let z;
+    if (guess && guess.length >= n + out.length) {
+      z = guess.slice(out.length, out.length + n).map((g) => cx(g.re, g.im));
+      // separate coincident guesses (multiple roots)
+      const scale = 1 + Math.max(...z.map(cabs));
+      // nudge every guess off the real axis: real starts on a real polynomial would stay real
+      for (let i = 0; i < n; i++) z[i] = cx(z[i].re, z[i].im + (i % 2 ? 1 : -1) * 1e-4 * scale);
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < i; j++)
+          if (Math.hypot(z[i].re - z[j].re, z[i].im - z[j].im) < 1e-7 * scale) {
+            const ang = 2.1 * i + 0.7;
+            z[i] = cx(z[i].re + 1e-5 * scale * Math.cos(ang), z[i].im + 1e-5 * scale * Math.sin(ang));
+          }
+    } else {
+      // Fujiwara-type bound for the initial circle
+      let R = 0;
+      for (let k = 0; k < n; k++) R = Math.max(R, Math.pow(Math.abs(a[k]), 1 / (n - k)));
+      R = Math.max(R, 1e-3);
+      z = [];
+      for (let k = 0; k < n; k++) {
+        const t = (2 * Math.PI * k) / n + 0.4;
+        z.push(cx(R * Math.cos(t), R * Math.sin(t)));
+      }
+    }
+    for (let it = 0; it < 300; it++) {
+      let maxw = 0;
+      for (let i = 0; i < n; i++) {
+        const [pr, pi, dr, di] = evalPD(a, z[i].re, z[i].im);
+        if (pr === 0 && pi === 0) continue;
+        let rr, ri; // ratio = p/p'
+        const dd = dr * dr + di * di;
+        if (dd === 0) { rr = 1e-3; ri = 1e-3; } else { rr = (pr * dr + pi * di) / dd; ri = (pi * dr - pr * di) / dd; }
+        let sr = 0, si = 0;
+        for (let j = 0; j < n; j++) {
+          if (j === i) continue;
+          const xr = z[i].re - z[j].re, xi = z[i].im - z[j].im, xd = xr * xr + xi * xi;
+          if (xd === 0) continue;
+          sr += xr / xd; si += -xi / xd;
+        }
+        // w = ratio / (1 - ratio*sum)
+        const er = 1 - (rr * sr - ri * si), ei = -(rr * si + ri * sr), ed = er * er + ei * ei;
+        let wr, wi;
+        if (ed === 0) { wr = rr; wi = ri; } else { wr = (rr * er + ri * ei) / ed; wi = (ri * er - rr * ei) / ed; }
+        z[i] = cx(z[i].re - wr, z[i].im - wi);
+        const rel = Math.hypot(wr, wi) / (1 + cabs(z[i]));
+        if (rel > maxw) maxw = rel;
+      }
+      if (maxw < 1e-15) break;
+    }
+    // tidy: tiny imaginary parts -> real
+    for (const r of z) if (Math.abs(r.im) < 1e-11 * (1 + Math.abs(r.re))) r.im = 0;
+    return out.concat(z);
+  }
+
+  /** Greedy nearest-neighbour matching of new roots to previous roots. */
+  function matchRoots(prev, next) {
+    const n = prev.length, pairs = [];
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++)
+        pairs.push([Math.hypot(prev[i].re - next[j].re, prev[i].im - next[j].im), i, j]);
+    pairs.sort((x, y) => x[0] - y[0]);
+    const out = new Array(n), ui = new Array(n).fill(false), uj = new Array(n).fill(false);
+    let c = 0;
+    for (const [, i, j] of pairs) {
+      if (ui[i] || uj[j]) continue;
+      out[i] = next[j]; ui[i] = uj[j] = true;
+      if (++c === n) break;
+    }
+    return out;
+  }
+
+  const charPoly = (N, D, K) => padd(D, pscale(N, K));
+
+  /**
+   * Trace root-locus branches for K in [0, inf).
+   * poles/zeros: open-loop poles & zeros of L(s) = K N/D (N, D monic).
+   * view: {cx, cy, R} centre and radius of the region of interest.
+   * Returns {branches: [[{re,im}...]...], K: [...]} with shared K samples.
+   */
+  function traceLocus(poles, zeros, view) {
+    const D = fromRoots(poles), N = fromRoots(zeros);
+    const n = poles.length;
+    const R = view.R, c0 = cx(view.cx, view.cy);
+    const dmax = 0.01 * R;
+    let rts = poles.map((p) => cx(p.re, p.im));
+    const branches = rts.map((p) => [cx(p.re, p.im)]);
+    const Ks = [0];
+    // characteristic gain scale: |D/N| at a typical point of the view
+    const s0 = cx(view.cx - 0.7 * R, 0.7 * R);
+    const Nv = cabs(peval(N, s0));
+    const Kscale = Math.max(1e-9, cabs(peval(D, s0)) / Math.max(Nv, 1e-300));
+    let K = 0, ratio = 1.3, Kinit = 1e-6 * Kscale;
+    const allowed = (r) => dmax * Math.max(1, cabs(csub(r, c0)) / R);
+    let steps = 0;
+    while (steps < 6000) {
+      steps++;
+      const Kt = K === 0 ? Kinit : K * ratio;
+      let r = roots(charPoly(N, D, Kt), rts);
+      r = matchRoots(rts, r);
+      let worst = 0;
+      for (let i = 0; i < n; i++) worst = Math.max(worst, cabs(csub(r[i], rts[i])) / allowed(rts[i]));
+      if (worst > 1) {
+        if (K === 0 && Kinit > 1e-14 * Kscale) { Kinit /= 8; continue; }
+        if (K > 0 && ratio - 1 > 1e-9) { ratio = 1 + (ratio - 1) / 3; continue; }
+      }
+      K = Kt; rts = r; Ks.push(K);
+      for (let i = 0; i < n; i++) branches[i].push(cx(r[i].re, r[i].im));
+      if (worst < 0.3) ratio = Math.min(2.2, 1 + (ratio - 1) * 1.7);
+      // stop when every root is far away or sitting on a finite zero
+      if (K > 20 * Kscale) {
+        let done = true;
+        for (const x of rts) {
+          const far = cabs(csub(x, c0)) > 4 * R;
+          let nearZ = false;
+          for (const zz of zeros) if (cabs(csub(x, zz)) < 2e-4 * R) nearZ = true;
+          if (!far && !nearZ) { done = false; break; }
+        }
+        if (done || K > 1e10 * Kscale) break;
+      }
+    }
+    return { branches, K: Ks };
+  }
+
+  /** Remove pole/zero pairs that coincide (exact cancellation). */
+  function cancelPZ(poles, zeros, tol = 1e-7) {
+    const p = poles.map((x) => cx(x.re, x.im)), z = [], cancelled = [];
+    for (const zz of zeros) {
+      let k = -1;
+      for (let i = 0; i < p.length; i++)
+        if (cabs(csub(p[i], zz)) < tol * (1 + cabs(zz))) { k = i; break; }
+      if (k >= 0) { cancelled.push(p[k]); p.splice(k, 1); } else z.push(cx(zz.re, zz.im));
+    }
+    return { poles: p, zeros: z, cancelled };
+  }
+
+  /** Breakaway / break-in points: roots of D'N - DN' with real K = -D/N >= 0. */
+  function breakaway(poles, zeros) {
+    const D = fromRoots(poles), N = fromRoots(zeros);
+    const B = trim(psub(pmul(pderiv(D), N), pmul(D, pderiv(N))));
+    if (B.length <= 1) return [];
+    const rs = roots(B), out = [];
+    const scale = 1 + Math.max(0, ...poles.map(cabs), ...zeros.map(cabs));
+    for (const s of rs) {
+      const Nv = peval(N, s), Dv = peval(D, s);
+      if (cabs(Nv) < 1e-12 * Math.pow(scale, zeros.length)) continue;
+      const Kc = cdiv(Dv, Nv); // K = -D/N
+      const Kre = -Kc.re, Kim = -Kc.im;
+      if (Math.abs(Kim) > 1e-6 * (1 + Math.abs(Kre))) continue;
+      if (Kre < -1e-9 * (1 + scale)) continue;
+      if (out.some((o) => cabs(csub(o.s, s)) < 1e-5 * scale)) continue;
+      out.push({ s: cx(s.re, Math.abs(s.im) < 1e-7 * scale ? 0 : s.im), K: Math.max(0, Kre) });
+    }
+    return out.sort((x, y) => y.s.re - x.s.re);
+  }
+
+  /** Split a polynomial evaluated at s = jw into real and imaginary polynomials in w. */
+  function jwParts(a) {
+    const re = new Array(a.length).fill(0), im = new Array(a.length).fill(0);
+    for (let k = 0; k < a.length; k++) {
+      const m = k % 4, sgn = m === 0 || m === 1 ? 1 : -1;
+      if (k % 2 === 0) re[k] = sgn * a[k]; else im[k] = sgn * a[k];
+    }
+    return [re, im];
+  }
+
+  /** Imaginary-axis crossings: [{w, K}] with K > 0 (w = 0 included if the locus passes the origin). */
+  function jwCrossings(poles, zeros) {
+    const D = fromRoots(poles), N = fromRoots(zeros);
+    const [Dr, Di] = jwParts(D), [Nr, Ni] = jwParts(N);
+    const Cp = psub(pmul(Di, Nr), pmul(Dr, Ni));
+    const out = [];
+    const N0 = N[0], D0 = D[0];
+    if (Math.abs(N0) > 1e-14 && -D0 / N0 > 1e-12) out.push({ w: 0, K: -D0 / N0 });
+    const mC = Math.max(...Cp.map(Math.abs));
+    let identicallyZero = !(mC > 1e-12);
+    if (!identicallyZero) {
+      // C(w) is odd: divide by w
+      const E = trim(Cp.slice(1));
+      if (E.length > 1) {
+        const rs = roots(E);
+        for (const r of rs) {
+          if (Math.abs(r.im) > 1e-6 * (1 + Math.abs(r.re)) || r.re <= 1e-9) continue;
+          const w = r.re;
+          const s = cx(0, w), Nv = peval(N, s), Dv = peval(D, s);
+          if (cabs(Nv) < 1e-14) continue;
+          const Kc = cdiv(Dv, Nv), Kre = -Kc.re;
+          if (Kre <= 1e-12 || Math.abs(Kc.im) > 1e-5 * (1 + Math.abs(Kre))) continue;
+          if (out.some((o) => Math.abs(o.w - w) < 1e-6 * (1 + w))) continue;
+          out.push({ w, K: Kre });
+        }
+      }
+    }
+    out.sort((x, y) => x.K - y.K);
+    return { list: out, identicallyZero };
+  }
+
+  /** Classify closed-loop stability for gain K using the full characteristic polynomial. */
+  function classify(rts) {
+    let maxRe = -Infinity, scale = 1;
+    for (const r of rts) scale = Math.max(scale, cabs(r));
+    for (const r of rts) maxRe = Math.max(maxRe, r.re);
+    const tol = 1e-7 * scale;
+    if (maxRe < -tol) return 'stable';
+    if (maxRe <= tol) return 'marginal';
+    return 'unstable';
+  }
+
+  /** Intervals of K > 0 and their stability class. */
+  function stabilityIntervals(polesFull, zerosFull, crossKs, Kmax = 1e7) {
+    const D = fromRoots(polesFull), N = fromRoots(zerosFull);
+    const bnds = [...new Set(crossKs.filter((k) => k > 0 && k < Kmax).map((k) => +k.toPrecision(12)))].sort((a, b) => a - b);
+    const edges = [0, ...bnds, Infinity];
+    const out = [];
+    for (let i = 0; i < edges.length - 1; i++) {
+      const lo = edges[i], hi = edges[i + 1];
+      const mid = lo === 0 ? (hi === Infinity ? 1 : hi / 2) : hi === Infinity ? lo * 2 : Math.sqrt(lo * hi);
+      const cls = classify(roots(charPoly(N, D, mid)));
+      if (out.length && out[out.length - 1].cls === cls) out[out.length - 1].hi = hi;
+      else out.push({ lo, hi, cls });
+    }
+    return out;
+  }
+
+  /** Asymptotes for the (reduced) loop: {q, centroid, angles(deg)} or null. */
+  function asymptotes(poles, zeros) {
+    const q = poles.length - zeros.length;
+    if (q <= 0) return null;
+    const sp = poles.reduce((s, p) => s + p.re, 0), sz = zeros.reduce((s, z) => s + z.re, 0);
+    const angles = [];
+    for (let k = 0; k < q; k++) angles.push(((2 * k + 1) * 180) / q);
+    return { q, centroid: (sp - sz) / q, angles };
+  }
+
+  /** Real-axis segments of the locus: [[left, right], ...] (left may be -Infinity). */
+  function realAxisSegments(poles, zeros) {
+    const pts = [];
+    const tol = 1e-9;
+    for (const p of poles) if (Math.abs(p.im) < tol) pts.push(p.re);
+    for (const z of zeros) if (Math.abs(z.im) < tol) pts.push(z.re);
+    pts.sort((a, b) => b - a); // descending (right to left)
+    const segs = [];
+    for (let i = 0; i < pts.length; i++) {
+      const count = i + 1; // number of real singularities at or right of the interval (pts[i], pts[i+1])
+      if (count % 2 === 1) {
+        const right = pts[i], left = i + 1 < pts.length ? pts[i + 1] : -Infinity;
+        if (right > left) segs.push([left, right]);
+      }
+    }
+    // merge touching segments
+    const merged = [];
+    for (const s of segs.sort((a, b) => b[1] - a[1])) {
+      const last = merged[merged.length - 1];
+      if (last && Math.abs(last[0] - s[1]) < 1e-12) last[0] = s[0]; else merged.push(s.slice());
+    }
+    return merged;
+  }
+
+  const wrapDeg = (d) => { let x = ((d + 180) % 360 + 360) % 360 - 180; if (x <= -180 + 1e-9) x += 360; return x; };
+  const dg = (rad) => (rad * 180) / Math.PI;
+
+  /** Departure angles at complex poles and arrival angles at complex zeros (simple ones, upper half plane). */
+  function departureArrival(poles, zeros) {
+    const out = [];
+    const tol = 1e-9;
+    const same = (a, b) => cabs(csub(a, b)) < 1e-7 * (1 + cabs(a));
+    poles.forEach((p, i) => {
+      if (p.im <= tol) return;
+      const mult = poles.filter((x) => same(x, p)).length;
+      if (mult > 1) return;
+      let a = 180;
+      zeros.forEach((z) => { a += dg(carg(csub(p, z))); });
+      poles.forEach((q, j) => { if (j !== i) a -= dg(carg(csub(p, q))); });
+      out.push({ kind: 'departure', at: p, angle: wrapDeg(a) });
+    });
+    zeros.forEach((z, i) => {
+      if (z.im <= tol) return;
+      const mult = zeros.filter((x) => same(x, z)).length;
+      if (mult > 1) return;
+      let a = 180;
+      poles.forEach((p) => { a += dg(carg(csub(z, p))); });
+      zeros.forEach((q, j) => { if (j !== i) a -= dg(carg(csub(z, q))); });
+      out.push({ kind: 'arrival', at: z, angle: wrapDeg(a) });
+    });
+    return out;
+  }
+
+  /** Angle and magnitude test at point s for L(s)/K = N/D (with factor list). */
+  function testPoint(s, poles, zeros) {
+    let ang = 0, mag = 1;
+    const parts = [];
+    for (const z of zeros) { const v = csub(s, z); ang += carg(v); mag *= cabs(v); parts.push({ type: 'zero', at: z, angle: dg(carg(v)), len: cabs(v) }); }
+    for (const p of poles) { const v = csub(s, p); ang -= carg(v); mag /= cabs(v); parts.push({ type: 'pole', at: p, angle: dg(carg(v)), len: cabs(v) }); }
+    const angle = wrapDeg(dg(ang));
+    const err = 180 - Math.abs(angle); // distance from +/-180
+    return { angle, magN_D: mag, Kneeded: mag > 0 ? 1 / mag : Infinity, angleError: err, parts };
+  }
+
+  /* ---- matrix exponential (scaling & squaring, Taylor) ---- */
+  function matMul(A, B) {
+    const n = A.length, m = B[0].length, p = B.length, R = [];
+    for (let i = 0; i < n; i++) {
+      const row = new Array(m).fill(0);
+      for (let k = 0; k < p; k++) { const a = A[i][k]; if (a === 0) continue; for (let j = 0; j < m; j++) row[j] += a * B[k][j]; }
+      R.push(row);
+    }
+    return R;
+  }
+  function expm(A) {
+    const n = A.length;
+    let nrm = 0;
+    for (let j = 0; j < n; j++) { let s = 0; for (let i = 0; i < n; i++) s += Math.abs(A[i][j]); nrm = Math.max(nrm, s); }
+    let sq = 0;
+    while (nrm > 0.25 && sq < 200) { nrm /= 2; sq++; }
+    const f = Math.pow(2, -sq);
+    const As = A.map((r) => r.map((v) => v * f));
+    let E = As.map((r, i) => r.map((_, j) => (i === j ? 1 : 0)));
+    let term = E.map((r) => r.slice());
+    for (let k = 1; k <= 16; k++) {
+      term = matMul(term, As).map((r) => r.map((v) => v / k));
+      E = E.map((r, i) => r.map((v, j) => v + term[i][j]));
+    }
+    for (let k = 0; k < sq; k++) E = matMul(E, E);
+    return E;
+  }
+
+  /**
+   * Step response of T(s) = B(s)/A(s) (ascending coefficients, deg B <= deg A).
+   * Exact zero-order-hold discretisation of a controllable canonical realisation.
+   */
+  function stepResponse(B0, A0, Tend, npts) {
+    let A = trim(A0), B = trim(B0);
+    const n = A.length - 1, lead = A[n];
+    A = A.map((c) => c / lead); B = B.map((c) => c / lead);
+    const t = new Float64Array(npts + 1), y = new Float64Array(npts + 1);
+    if (n === 0) { for (let k = 0; k <= npts; k++) { t[k] = (Tend * k) / npts; y[k] = B[0]; } return { t, y }; }
+    const d = B.length - 1 === n ? B[n] : 0;
+    const Bp = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) Bp[i] = (B[i] || 0) - d * A[i];
+    const h = Tend / npts;
+    // augmented matrix [[Ac, Bc],[0,0]] * h
+    const M = [];
+    for (let i = 0; i <= n; i++) M.push(new Array(n + 1).fill(0));
+    for (let i = 0; i < n - 1; i++) M[i][i + 1] = h;
+    for (let j = 0; j < n; j++) M[n - 1][j] = -A[j] * h;
+    M[n - 1][n] = h;
+    const E = expm(M);
+    const Phi = [], Gam = [];
+    for (let i = 0; i < n; i++) { Phi.push(E[i].slice(0, n)); Gam.push(E[i][n]); }
+    let x = new Float64Array(n);
+    for (let k = 0; k <= npts; k++) {
+      t[k] = k * h;
+      let yy = d;
+      for (let i = 0; i < n; i++) yy += Bp[i] * x[i];
+      y[k] = yy;
+      const nx = new Float64Array(n);
+      for (let i = 0; i < n; i++) { let s = Gam[i]; const row = Phi[i]; for (let j = 0; j < n; j++) s += row[j] * x[j]; nx[i] = s; }
+      x = nx;
+      if (!isFinite(yy) || Math.abs(yy) > 1e6) { // diverged: stop early, pad with NaN
+        for (let kk = k + 1; kk <= npts; kk++) { t[kk] = kk * h; y[kk] = NaN; }
+        break;
+      }
+    }
+    return { t, y };
+  }
+
+  /** Step metrics: final value, %OS, Ts (2 %), tr (10-90 %), Tp. */
+  function stepMetrics(t, y, yss) {
+    const n = t.length;
+    let ymax = -Infinity, kmax = 0;
+    for (let k = 0; k < n; k++) if (y[k] > ymax) { ymax = y[k]; kmax = k; }
+    const os = yss > 1e-9 ? Math.max(0, ((ymax - yss) / yss) * 100) : NaN;
+    const band = 0.02 * Math.abs(yss);
+    let Ts = 0, settled = true;
+    for (let k = n - 1; k >= 0; k--) {
+      if (Math.abs(y[k] - yss) > band) {
+        if (k === n - 1) { settled = false; Ts = NaN; break; }
+        // interpolate crossing between k and k+1
+        const e0 = Math.abs(y[k] - yss) - band, e1 = Math.abs(y[k + 1] - yss) - band;
+        Ts = t[k] + ((t[k + 1] - t[k]) * e0) / (e0 - e1 || 1);
+        break;
+      }
+    }
+    const cross = (lvl) => {
+      for (let k = 1; k < n; k++)
+        if ((y[k - 1] - lvl) * (y[k] - lvl) <= 0 && y[k] !== y[k - 1]) return t[k - 1] + ((lvl - y[k - 1]) / (y[k] - y[k - 1])) * (t[k] - t[k - 1]);
+      return NaN;
+    };
+    let tr = NaN;
+    if (yss > 1e-9) {
+      const t10 = y[0] >= 0.1 * yss ? 0 : cross(0.1 * yss), t90 = y[0] >= 0.9 * yss ? 0 : cross(0.9 * yss);
+      tr = t90 - t10;
+    }
+    return { yss, os, Ts: settled ? Ts : NaN, tr, Tp: os > 0.01 ? t[kmax] : NaN, ymax };
+  }
+
+  /* ---- 2nd-order formulas ---- */
+  const zetaFromOS = (osPct) => { const l = Math.log(osPct / 100); return -l / Math.sqrt(Math.PI * Math.PI + l * l); };
+  const osFromZeta = (z) => (z >= 1 ? 0 : z <= 0 ? 100 : 100 * Math.exp((-z * Math.PI) / Math.sqrt(1 - z * z)));
+
+  /** Pick the dominant closed-loop pole(s): stable root closest to the jw axis that is not cancelled by a zero. */
+  function dominant(rts, clZeros) {
+    const cand = rts.filter((r) => {
+      for (const z of clZeros) if (cabs(csub(r, z)) < 0.03 * (1 + cabs(r))) return false;
+      return true;
+    });
+    const list = cand.length ? cand : rts;
+    let best = null;
+    for (const r of list) if (!best || r.re > best.re + 1e-9 || (Math.abs(r.re - best.re) <= 1e-9 && Math.abs(r.im) > Math.abs(best.im))) best = r;
+    return best;
+  }
+
+  /** Parse a list like "0, -1, -2+3j, -1±2j" into complex numbers, adding missing conjugates. */
+  function parseRoots(text) {
+    const out = [];
+    const src = String(text).replace(/\s+/g, '').replace(/i/g, 'j').replace(/\+-/g, '±').replace(/−/g, '-');
+    if (!src) return { list: out };
+    const tokens = src.split(/[,;]+/).filter(Boolean);
+    const num = '[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?';
+    for (const tk of tokens) {
+      let m;
+      if ((m = tk.match(new RegExp('^(' + num + ')$')))) { out.push(cx(+m[1], 0)); continue; }
+      if ((m = tk.match(new RegExp('^(' + num + ')?([-+±])(\\d+\\.?\\d*|\\.\\d+)?j$')))) {
+        const re = m[1] ? +m[1] : 0, im = m[3] ? +m[3] : 1;
+        if (m[2] === '±') { out.push(cx(re, im), cx(re, -im)); continue; }
+        out.push(cx(re, m[2] === '-' ? -im : im));
+        continue;
+      }
+      if ((m = tk.match(new RegExp('^(' + num + ')?j(\\d+\\.?\\d*|\\.\\d+)$')))) { // forms like -1+j2 handled above; "j2"
+        out.push(cx(0, +m[2])); continue;
+      }
+      return { error: 'Could not read "' + tk + '". Use numbers like -2, -1+3j or -1±3j.' };
+    }
+    // add missing conjugates
+    const res = [];
+    const used = new Array(out.length).fill(false);
+    for (let i = 0; i < out.length; i++) {
+      if (used[i]) continue;
+      used[i] = true;
+      const z = out[i];
+      if (Math.abs(z.im) < 1e-12) { res.push(cx(z.re, 0)); continue; }
+      res.push(z);
+      let k = -1;
+      for (let j = i + 1; j < out.length; j++) if (!used[j] && Math.abs(out[j].re - z.re) < 1e-12 && Math.abs(out[j].im + z.im) < 1e-12) { k = j; break; }
+      if (k >= 0) used[k] = true;
+      res.push(cx(z.re, -z.im));
+    }
+    return { list: res };
+  }
+
+  const API = {
+    cx, cabs, carg, csub, cmul, cdiv, trim, pmul, padd, psub, pscale, pderiv, deg, fromRoots, peval, roots,
+    matchRoots, charPoly, traceLocus, cancelPZ, breakaway, jwCrossings, classify, stabilityIntervals,
+    asymptotes, realAxisSegments, departureArrival, testPoint, expm, stepResponse, stepMetrics,
+    zetaFromOS, osFromZeta, dominant, parseRoots, wrapDeg,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.RL = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* ===== Lab model: plants, controllers, analysis (pure, no DOM) ===== */
+(function (root) {
+  'use strict';
+  const RL = root.RL || (typeof require !== 'undefined' ? require('./rlcore.js') : null);
+  const { cx, cabs } = RL;
+  const c = (re, im = 0) => cx(re, im);
+  const pair = (re, im) => [c(re, im), c(re, -im)];
+
+  const MODELS = [
+    { id: 'cruise', name: 'Cruise control (1st order)', tex: '1 / (s + 1)', poles: [c(-1)], zeros: [], kg: 1, K: 2,
+      desc: 'Car speed with aerodynamic drag, time constant 1 s. A single pole: the P-control locus is one ray along the real axis.',
+      def: { PI: 0.5, PD: 2, PID: [0.5, 3] }, zMax: 10 },
+    { id: 'tworeal', name: 'Two real poles', tex: '1 / ((s + 1)(s + 4))', poles: [c(-1), c(-4)], zeros: [], kg: 1, K: 4,
+      desc: 'Motor speed loop with a mechanical lag (1 s) and an electrical lag (0.25 s). Type 0: P control always leaves a steady-state error.',
+      def: { PI: 0.5, PD: 6, PID: [1.5, 5] }, zMax: 12 },
+    { id: 'motorpos', name: 'DC-motor position (type 1)', tex: '1 / (s (s + 2))', poles: [c(0), c(-2)], zeros: [], kg: 1, K: 4,
+      desc: 'Shaft angle of a DC motor. The integrator in the plant removes step error, but with P control the complex poles can never move left of Re(s) = −1.',
+      def: { PI: 0.2, PD: 3, PID: [0.3, 3] }, zMax: 10 },
+    { id: 'proc3', name: 'Third-order process', tex: '1 / ((s + 1)(s + 2)(s + 3))', poles: [c(-1), c(-2), c(-3)], zeros: [], kg: 1, K: 10,
+      desc: 'Three cascaded lags, typical of thermal or level processes. Raising the gain eventually drives two branches into the right half plane.',
+      def: { PI: 0.5, PD: 1.5, PID: [1, 2] }, zMax: 10 },
+    { id: 'servo3', name: 'Servo with amplifier lag', tex: '1 / (s (s + 1)(s + 5))', poles: [c(0), c(-1), c(-5)], zeros: [], kg: 1, K: 4,
+      desc: 'Position servo: motor time constant 1 s plus a power-amplifier lag of 0.2 s. A textbook case for every construction rule.',
+      def: { PI: 0.1, PD: 1.5, PID: [0.3, 2] }, zMax: 10 },
+    { id: 'satellite', name: 'Satellite attitude (1/s²)', tex: '1 / s²', poles: [c(0), c(0)], zeros: [], kg: 1, K: 1,
+      desc: 'Rigid body in space: torque in, angle out. A double integrator: P control can only make it oscillate forever.',
+      def: { PI: 0.2, PD: 1, PID: [0.3, 2] }, zMax: 8 },
+    { id: 'pendulum', name: 'Inverted pendulum (unstable)', tex: '1 / ((s − 2)(s + 2))', poles: [c(2), c(-2)], zeros: [], kg: 1, K: 6,
+      desc: 'Linearised inverted pendulum: one open-loop pole in the right half plane at s = +2. Feedback must pull it back.',
+      def: { PI: 0.5, PD: 1, PID: [0.5, 3] }, zMax: 10 },
+    { id: 'osc', name: 'Oscillatory plant', tex: '1 / (s² + 2s + 5)', poles: pair(-1, 2), zeros: [], kg: 1, K: 2,
+      desc: 'An underdamped mode, poles at −1 ± j2 (ζ = 0.45, ωn = 2.24 rad/s). Watch the departure angles when you add a controller.',
+      def: { PI: 0.5, PD: 2, PID: [1, 3] }, zMax: 10 },
+    { id: 'osclag', name: 'Oscillatory plant with lag', tex: '1 / ((s + 3)(s² + 2s + 5))', poles: [c(-3), ...pair(-1, 2)], zeros: [], kg: 1, K: 10,
+      desc: 'The same mode plus a real lag at −3. The branches leave the complex poles at a departure angle and cross the jω axis.',
+      def: { PI: 0.5, PD: 2, PID: [1, 2] }, zMax: 10 },
+    { id: 'withzero', name: 'Plant with a zero', tex: '(s + 3) / (s (s + 1))', poles: [c(0), c(-1)], zeros: [c(-3)], kg: 1, K: 2,
+      desc: 'A finite zero at −3 bends the locus into a circle centred on the zero (radius √6). Find the break-away and break-in points.',
+      def: { PI: 0.3, PD: 5, PID: [0.5, 5] }, zMax: 12 },
+    { id: 'custom', name: 'Custom plant…', tex: '', poles: [c(0), c(-1), c(-4)], zeros: [], kg: 1, K: 3,
+      desc: 'Enter your own poles, zeros and gain. The plant must be strictly proper (fewer zeros than poles).',
+      def: { PI: 0.3, PD: 1.5, PID: [0.5, 2] }, zMax: 15, custom: true },
+  ];
+
+  /** Controller pieces. params: {PI:{z}, PD:{z}, PID:{z1,z2,complex,a,b}} */
+  function controllerPZ(type, P) {
+    switch (type) {
+      case 'PI': return { poles: [c(0)], zeros: [c(-P.PI.z)] };
+      case 'PD': return { poles: [], zeros: [c(-P.PD.z)] };
+      case 'PID':
+        if (P.PID.complex) return { poles: [c(0)], zeros: pair(-P.PID.a, P.PID.b) };
+        return { poles: [c(0)], zeros: [c(-P.PID.z1), c(-P.PID.z2)] };
+      default: return { poles: [], zeros: [] };
+    }
+  }
+
+  /** Equivalent parallel-form gains for C(s) = Kc * Nc/Dc, Kc = K/kg. */
+  function gains(type, P, K, kg) {
+    const Kc = K / kg;
+    switch (type) {
+      case 'P': return { Kc, Kp: Kc, Ki: 0, Kd: 0 };
+      case 'PI': return { Kc, Kp: Kc, Ki: Kc * P.PI.z, Kd: 0 };
+      case 'PD': return { Kc, Kp: Kc * P.PD.z, Ki: 0, Kd: Kc };
+      case 'PID': {
+        const s1 = P.PID.complex ? 2 * P.PID.a : P.PID.z1 + P.PID.z2;
+        const s2 = P.PID.complex ? P.PID.a * P.PID.a + P.PID.b * P.PID.b : P.PID.z1 * P.PID.z2;
+        return { Kc, Kp: Kc * s1, Ki: Kc * s2, Kd: Kc };
+      }
+    }
+  }
+
+  function buildLoop(plant, type, P) {
+    const cpz = controllerPZ(type, P);
+    return {
+      plantPoles: plant.poles, plantZeros: plant.zeros, ctrlPoles: cpz.poles, ctrlZeros: cpz.zeros, kg: plant.kg,
+      poles: [...plant.poles, ...cpz.poles], zeros: [...plant.zeros, ...cpz.zeros],
+    };
+  }
+
+  /** View box (centre, radius) that contains the interesting features. */
+  function computeView(loop, extra = []) {
+    const red = RL.cancelPZ(loop.poles, loop.zeros);
+    const pts = [...loop.poles, ...loop.zeros, ...extra, c(0)];
+    const asy = RL.asymptotes(red.poles, red.zeros);
+    if (asy) pts.push(c(asy.centroid));
+    for (const b of RL.breakaway(red.poles, red.zeros)) if (b.K < 1e5 && cabs(b.s) < 60) pts.push(b.s);
+    for (const j of RL.jwCrossings(red.poles, red.zeros).list) if (j.K < 1e5 && j.w < 40) pts.push(c(0, j.w));
+    let xmin = Infinity, xmax = -Infinity, ymax = 0;
+    for (const p of pts) { xmin = Math.min(xmin, p.re); xmax = Math.max(xmax, p.re); ymax = Math.max(ymax, Math.abs(p.im)); }
+    let w = xmax - xmin;
+    w = Math.max(w, 2 * ymax, 2);
+    const pad = 0.35 * w + 0.5;
+    xmin -= pad; xmax += pad * 0.8;
+    const cxv = (xmin + xmax) / 2;
+    // the s-plane shows at least 0.62 R above and below the real axis
+    const R = Math.max((xmax - xmin) / 2, ymax * 1.8, 1.5);
+    return { cx: cxv, cy: 0, R };
+  }
+
+  /** Gain-independent structure: locus branches and construction rules. */
+  function structure(loop, view) {
+    const red = RL.cancelPZ(loop.poles, loop.zeros);
+    const locus = RL.traceLocus(loop.poles, loop.zeros, view);
+    const asy = RL.asymptotes(red.poles, red.zeros);
+    const brk = RL.breakaway(red.poles, red.zeros);
+    const jw = RL.jwCrossings(red.poles, red.zeros);
+    const segs = RL.realAxisSegments(red.poles, red.zeros);
+    const dep = RL.departureArrival(red.poles, red.zeros);
+    const stab = RL.stabilityIntervals(loop.poles, loop.zeros, jw.list.map((j) => j.K));
+    return { red, locus, asy, brk, jw, segs, dep, stab, n: loop.poles.length, m: loop.zeros.length };
+  }
+
+  /** Closed loop at gain K: poles, step response and metrics. */
+  function closedLoop(loop, K, opts = {}) {
+    const D = RL.fromRoots(loop.poles), N = RL.fromRoots(loop.zeros);
+    const rts = RL.roots(RL.charPoly(N, D, K));
+    const red = RL.cancelPZ(loop.poles, loop.zeros);
+    const Dr = RL.fromRoots(red.poles), Nr = RL.fromRoots(red.zeros);
+    const A = RL.charPoly(Nr, Dr, K), B = RL.pscale(Nr, K);
+    const rr = RL.roots(A);
+    const cls = RL.classify(rts);
+    const clsT = RL.classify(rr);
+    const yss = clsT === 'stable' ? B[0] / A[0] : NaN;
+    const dom = clsT === 'stable' ? RL.dominant(rr, red.zeros) : null;
+    let est = null;
+    if (dom) {
+      const wn = cabs(dom), zeta = -dom.re / wn;
+      est = { zeta, wn, os: Math.abs(dom.im) > 1e-9 ? RL.osFromZeta(zeta) : 0, Ts: 4 / -dom.re, Tp: Math.abs(dom.im) > 1e-9 ? Math.PI / Math.abs(dom.im) : NaN, complex: Math.abs(dom.im) > 1e-9 };
+    }
+    // time window
+    let metrics = null, T1;
+    if (clsT === 'stable') {
+      let smin = Infinity;
+      for (const r of rr) smin = Math.min(smin, -r.re);
+      T1 = Math.min(400, Math.max(0.5, 9 / smin));
+      const sim = RL.stepResponse(B, A, T1, 6000);
+      metrics = RL.stepMetrics(sim.t, sim.y, yss);
+    }
+    let Tw;
+    if (opts.Tfixed) Tw = opts.Tfixed;
+    else if (clsT === 'stable') {
+      Tw = isFinite(metrics.Ts) ? Math.max(1.6 * metrics.Ts, 0.3) : T1;
+      if (isFinite(metrics.Tp)) Tw = Math.max(Tw, 2.2 * metrics.Tp);
+      if (opts.specTs) Tw = Math.max(Tw, 1.3 * opts.specTs);
+      Tw = Math.min(Tw, T1);
+    } else {
+      let mr = 0, wi = 0;
+      for (const r of rr) { mr = Math.max(mr, r.re); if (r.re > -1e-6) wi = Math.max(wi, Math.abs(r.im)); }
+      if (mr > 1e-6) Tw = Math.min(30, Math.max(1, 5 / mr));
+      else Tw = wi > 1e-6 ? Math.min(60, Math.max(2, 4 * (2 * Math.PI) / wi)) : 10;
+      if (opts.specTs) Tw = Math.max(Tw, 1.3 * opts.specTs);
+    }
+    if (opts.Tmin) Tw = Math.max(Tw, opts.Tmin);
+    const sim = RL.stepResponse(B, A, Tw, opts.npts || 800);
+    return { K, T1, rts, rr, cls, clsT, yss, ess: clsT === 'stable' ? 1 - yss : NaN, dom, est, metrics, sim, Tw, B, A, cancelled: red.cancelled };
+  }
+
+  /** Spec checks: spec = {os:{on,val}, ts:{on,val}, ess:{on,val}} */
+  function checkSpec(cl, spec) {
+    const out = [];
+    const st = cl.clsT === 'stable';
+    out.push({ key: 'stable', label: 'Closed loop stable', ok: st });
+    if (spec.os.on) out.push({ key: 'os', label: `%OS ≤ ${+(+spec.os.val).toPrecision(4)} %`, ok: st && cl.metrics.os <= spec.os.val + 1e-9 });
+    if (spec.ts.on) out.push({ key: 'ts', label: `Ts ≤ ${+(+spec.ts.val).toPrecision(4)} s`, ok: st && isFinite(cl.metrics.Ts) && cl.metrics.Ts <= spec.ts.val + 1e-9 });
+    if (spec.ess.on) out.push({ key: 'ess', label: `|ess| ≤ ${+(+spec.ess.val).toPrecision(4)} %`, ok: st && Math.abs(cl.ess) * 100 <= spec.ess.val + 1e-9 });
+    return out;
+  }
+
+  const API = { MODELS, controllerPZ, gains, buildLoop, computeView, structure, closedLoop, checkSpec };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.LAB = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* ===== Root Locus Lab: interface ===== */
+(function () {
+  'use strict';
+  const $ = (s, el = document) => el.querySelector(s);
+  const { cx, cabs } = RL;
+  const MODELS = LAB.MODELS;
+
+  /* ---------------- formatting ---------------- */
+  const SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  const minus = (s) => s.replace(/-/g, '−');
+  function fsig(x, sig = 3) {
+    if (x === Infinity) return '∞';
+    if (!isFinite(x)) return '—';
+    const a = Math.abs(x);
+    if (a === 0) return '0';
+    if (a >= 1e5 || a < 1e-3) {
+      const e = Math.floor(Math.log10(a)), mnt = x / Math.pow(10, e);
+      return minus(mnt.toFixed(2)) + ' × 10' + String(e).split('').map((ch) => SUP[ch]).join('');
+    }
+    const d = Math.max(0, sig - 1 - Math.floor(Math.log10(a)));
+    return minus(x.toFixed(Math.min(d, 4)));
+  }
+  const fnice = (x) => minus(String(+(+x).toPrecision(4)));
+  const fdec = (x, d = 2) => (isFinite(x) ? minus((Math.abs(x) < 0.5 * Math.pow(10, -d) ? 0 : x).toFixed(d)) : '—');
+  function fcomplex(z, d = 3) {
+    if (Math.abs(z.im) < 1e-9 * (1 + Math.abs(z.re))) return fdec(z.re, d);
+    return `${fdec(z.re, d)} ${z.im >= 0 ? '+' : '−'} j${fdec(Math.abs(z.im), d)}`;
+  }
+  /** Group a root list into display items (conjugate pairs and multiplicities). */
+  function groupRoots(rs, tol = 1e-6) {
+    const items = [], used = new Array(rs.length).fill(false);
+    for (let i = 0; i < rs.length; i++) {
+      if (used[i]) continue;
+      const r = rs[i];
+      if (r.im < -1e-6 * (1 + Math.abs(r.re))) continue; // handled with its partner
+      used[i] = true;
+      let mult = 1;
+      for (let j = i + 1; j < rs.length; j++)
+        if (!used[j] && cabs(RL.csub(rs[j], r)) < tol * (1 + cabs(r))) { used[j] = true; mult++; }
+      const isPair = Math.abs(r.im) > 1e-6 * (1 + Math.abs(r.re));
+      if (isPair) for (let j = 0; j < rs.length; j++) if (!used[j] && cabs(RL.csub(rs[j], cx(r.re, -r.im))) < tol * (1 + cabs(r))) used[j] = true;
+      items.push({ r, mult, pair: isPair });
+    }
+    for (let i = 0; i < rs.length; i++) if (!used[i]) items.push({ r: cx(rs[i].re, -rs[i].im), mult: 1, pair: true });
+    return items;
+  }
+  /** HTML factors of a monic polynomial with the given roots: s(s + 1)(s² + 2s + 5). Numbers only, safe for innerHTML. */
+  function factorsHTML(rs) {
+    if (!rs.length) return '1';
+    const items = groupRoots(rs).sort((a, b) => b.r.re - a.r.re);
+    return items.map(({ r, mult, pair }) => {
+      let f;
+      if (pair) {
+        const b = -2 * r.re, c = r.re * r.re + r.im * r.im;
+        const mid = Math.abs(b) < 1e-9 ? '' : ` ${b > 0 ? '+' : '−'} ${fsig(Math.abs(b))}s`;
+        f = `(s²${mid} + ${fsig(c)})`;
+      } else if (Math.abs(r.re) < 1e-12) f = 's';
+      else f = `(s ${r.re < 0 ? '+' : '−'} ${fsig(Math.abs(r.re))})`;
+      if (mult > 1) f += `<sup>${mult}</sup>`;
+      return f;
+    }).join(' ').replace(/\) \(/g, ')(').replace(/^s \(/, 's(');
+  }
+  const frac = (num, den) => (den === '1' ? num : `<span class="frac"><span>${num}</span><span>${den}</span></span>`);
+  const announce = (msg) => { const a = $('#announce'); a.textContent = ''; setTimeout(() => (a.textContent = msg), 30); };
+
+  /* ---------------- state ---------------- */
+  const KMIN = 1e-3, KMAX = 1e5;
+  const defaultParams = (m) => ({
+    PI: { z: m.def.PI }, PD: { z: m.def.PD },
+    PID: { z1: m.def.PID[0], z2: m.def.PID[1], complex: false, a: +(((m.def.PID[0] + m.def.PID[1]) / 2).toFixed(2)), b: 1 },
+  });
+  const S = {
+    modelId: 'servo3', plant: null, ctrl: 'P', P: null, K: 4, view: null,
+    spec: { os: { on: true, val: 10 }, ts: { on: true, val: 4 }, ess: { on: false, val: 2 } },
+    show: { rules: true, arrows: true, spec: true, grid: false, vectors: true },
+    test: null, pinned: null, playing: false, mission: null, hintsShown: 0, missionDone: new Set(),
+    predict: false, revealed: new Set(), custom: { poles: [cx(0), cx(-1), cx(-4)], zeros: [], kg: 1 },
+  };
+  const modelById = (id) => MODELS.find((m) => m.id === id);
+  function currentPlant() {
+    const m = modelById(S.modelId);
+    if (m.custom) return { poles: S.custom.poles, zeros: S.custom.zeros, kg: S.custom.kg };
+    return { poles: m.poles, zeros: m.zeros, kg: m.kg };
+  }
+  function zMax() { return modelById(S.modelId).zMax; }
+
+  /* ---------------- computation ---------------- */
+  let LOOP = null, ST = null, CL = null;
+  function computeStructure(refit) {
+    S.plant = currentPlant();
+    LOOP = LAB.buildLoop(S.plant, S.ctrl, S.P);
+    if (refit || !S.view) {
+      // include the current closed-loop poles so a fresh fit shows them
+      const rK = RL.roots(RL.charPoly(RL.fromRoots(LOOP.zeros), RL.fromRoots(LOOP.poles), S.K)).filter((r) => cabs(r) < 25);
+      S.view = LAB.computeView(LOOP, [...(S.pinned ? S.pinned.ctrlZeros : []), ...rK]);
+    }
+    ST = LAB.structure(LOOP, S.view);
+  }
+  function computeCL(fast) {
+    CL = LAB.closedLoop(LOOP, S.K, { specTs: S.spec.ts.on ? S.spec.ts.val : 0, Tmin: S.pinned ? S.pinned.TwOwn : 0, npts: fast ? 320 : 700 });
+  }
+
+  /* ---------------- colours ---------------- */
+  let COL = {};
+  function readColors() {
+    const cs = getComputedStyle(document.documentElement);
+    for (const k of ['vellum', 'paper', 'grid-minor', 'grid-major', 'axis', 'ink', 'ink-2', 'ink-3', 'locus', 'ctrl', 'pole', 'good', 'bad', 'warn', 'pin', 'wash-good', 'rule'])
+      COL[k] = cs.getPropertyValue('--' + k).trim();
+  }
+  const UI_FONT = getComputedStyle(document.body).fontFamily;
+
+  /* ---------------- canvas helpers ---------------- */
+  function fitCanvas(cv) {
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const W = Math.max(50, Math.round(r.width)), H = Math.max(50, Math.round(r.height));
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, W, H };
+  }
+  function niceStep(span, target) {
+    const raw = span / target, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+    return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
+  }
+  const fmtTick = (v, step) => { const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9)); return minus((Math.abs(v) < step / 1e6 ? 0 : v).toFixed(d)); };
+
+  /* ================= s-plane ================= */
+  const SP = { cv: $('#splane'), tip: $('#spTip'), W: 0, H: 0, ppu: 1, hover: null, drag: null };
+  function spMap() {
+    const v = S.view;
+    SP.ppu = Math.min(SP.W / (2 * v.R), SP.H / (2 * v.R * 0.62));
+  }
+  const toPx = (s) => [SP.W / 2 + (s.re - S.view.cx) * SP.ppu, SP.H / 2 - (s.im - S.view.cy) * SP.ppu];
+  const toS = (x, y) => cx(S.view.cx + (x - SP.W / 2) / SP.ppu, S.view.cy - (y - SP.H / 2) / SP.ppu);
+
+  function drawCross(ctx, x, y, r, color, lw = 2) {
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath();
+    ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x - r, y + r); ctx.lineTo(x + r, y - r); ctx.stroke();
+  }
+  function drawCircle(ctx, x, y, r, color, lw = 2, fill) {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.stroke();
+  }
+  function label(ctx, text, x, y, color, align = 'left', base = 'middle', size = 12, halo = true) {
+    ctx.font = `${size}px ${UI_FONT}`; ctx.textAlign = align; ctx.textBaseline = base;
+    if (halo) { ctx.lineWidth = 3; ctx.strokeStyle = COL.vellum; ctx.strokeText(text, x, y); }
+    ctx.fillStyle = color; ctx.fillText(text, x, y);
+  }
+  function multiplicityLabels(ctx, pts, color) {
+    for (const it of groupRoots(pts)) {
+      if (it.mult < 2) continue;
+      const draw = (s) => { const [x, y] = toPx(s); label(ctx, String(it.mult), x + 9, y - 10, color, 'left', 'middle', 11); };
+      draw(it.r); if (it.pair) draw(cx(it.r.re, -it.r.im));
+    }
+  }
+  function overlayOn(key) { return S.show.rules && (!S.predict || S.revealed.has(key)); }
+
+  function drawSplane() {
+    const { ctx, W, H } = fitCanvas(SP.cv);
+    SP.W = W; SP.H = H; spMap();
+    ctx.fillStyle = COL.vellum; ctx.fillRect(0, 0, W, H);
+    const tl = toS(0, 0), br = toS(W, H);
+    // grid
+    const step = niceStep(br.re - tl.re, 10), minor = step / 5;
+    const vline = (x, c, lw) => { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); };
+    const hline = (y, c, lw) => { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); };
+    if (minor * SP.ppu >= 7) {
+      for (let v = Math.ceil(tl.re / minor) * minor; v <= br.re; v += minor) vline(toPx(cx(v))[0], COL['grid-minor'], 1);
+      for (let v = Math.ceil(br.im / minor) * minor; v <= tl.im; v += minor) hline(toPx(cx(0, v))[1], COL['grid-minor'], 1);
+    }
+    for (let v = Math.ceil(tl.re / step) * step; v <= br.re; v += step) vline(toPx(cx(v))[0], COL['grid-major'], 1);
+    for (let v = Math.ceil(br.im / step) * step; v <= tl.im; v += step) hline(toPx(cx(0, v))[1], COL['grid-major'], 1);
+    // spec region
+    const sp = S.spec, zmin = sp.os.on ? RL.zetaFromOS(sp.os.val) : 0, smin = sp.ts.on ? 4 / sp.ts.val : 0;
+    if (S.show.spec && (sp.os.on || sp.ts.on)) {
+      const th = Math.acos(Math.min(0.999999, Math.max(zmin, 1e-6)));
+      const tanT = sp.os.on ? Math.tan(th) : 1e6;
+      const far = Math.min(tl.re, -smin) - 10 * S.view.R;
+      const poly = [cx(-smin, smin * tanT), cx(far, -far * tanT), cx(far, far * tanT), cx(-smin, -smin * tanT)];
+      if (!sp.os.on) { poly[0] = cx(-smin, 1e4); poly[1] = cx(far, 1e4); poly[2] = cx(far, -1e4); poly[3] = cx(-smin, -1e4); }
+      ctx.beginPath(); poly.forEach((p, i) => { const [x, y] = toPx(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath();
+      ctx.fillStyle = COL['wash-good']; ctx.fill();
+      ctx.setLineDash([6, 4]); ctx.strokeStyle = COL.good; ctx.lineWidth = 1.5;
+      if (sp.os.on) {
+        for (const sg of [1, -1]) { const [x0, y0] = toPx(cx(0)), [x1, y1] = toPx(cx(far, -sg * far * tanT)); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+      }
+      if (sp.ts.on) { const x = toPx(cx(-smin))[0]; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      ctx.setLineDash([]);
+      // labels
+      if (sp.os.on) {
+        const rr = 0.92 * Math.min(W, H) / SP.ppu / 2;
+        let p = cx(-rr * Math.cos(th), rr * Math.sin(th));
+        let [x, y] = toPx(p); x = Math.max(70, Math.min(W - 70, x)); y = Math.max(14, Math.min(H - 14, y));
+        label(ctx, `ζ = ${fdec(zmin, 2)} (${fnice(sp.os.val)} % OS)`, x, y, COL.good, 'center');
+      }
+      if (sp.ts.on) { const x = toPx(cx(-smin))[0]; label(ctx, `σ = ${fsig(-smin)} (Ts ${fnice(sp.ts.val)} s)`, x - 6, 14, COL.good, 'right'); }
+    }
+    // damping grid
+    if (S.show.grid) {
+      ctx.strokeStyle = COL['ink-3']; ctx.lineWidth = 0.8; ctx.setLineDash([2, 4]);
+      const [ox, oy] = toPx(cx(0));
+      const big = 4 * Math.max(W, H);
+      for (const z of [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) {
+        const lab = [0.2, 0.4, 0.6, 0.8].includes(z);
+        const a = Math.acos(z);
+        for (const sg of [1, -1]) { ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox - big * Math.cos(a), oy - sg * big * Math.sin(a)); ctx.stroke(); }
+        const lx = ox - 0.85 * Math.min(W, H) / 2 * Math.cos(a), ly = oy - 0.85 * Math.min(W, H) / 2 * Math.sin(a);
+        if (lab && lx > 10 && ly > 10) label(ctx, 'ζ ' + z, lx, ly, COL['ink-3'], 'center', 'middle', 11);
+      }
+      const wstep = niceStep(S.view.R, 4);
+      for (let w = wstep; w < 3 * S.view.R; w += wstep) { ctx.beginPath(); ctx.arc(ox, oy, w * SP.ppu, Math.PI / 2, 1.5 * Math.PI); ctx.stroke(); }
+      ctx.setLineDash([]);
+    }
+    // axes
+    const [ax, ay] = toPx(cx(0));
+    ctx.strokeStyle = COL.axis; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(0, ay); ctx.lineTo(W, ay); ctx.moveTo(ax, 0); ctx.lineTo(ax, H); ctx.stroke();
+    // tick labels
+    const ty = Math.min(H - 10, Math.max(10, ay + 12));
+    for (let v = Math.ceil(tl.re / step) * step; v <= br.re; v += step) {
+      if (Math.abs(v) < step / 1e6) continue;
+      const x = toPx(cx(v))[0]; if (x < 14 || x > W - 14) continue;
+      label(ctx, fmtTick(v, step), x, ty, COL['ink-3'], 'center', 'middle', 11);
+    }
+    const tx = Math.min(W - 6, Math.max(30, ax - 6));
+    for (let v = Math.ceil(br.im / step) * step; v <= tl.im; v += step) {
+      if (Math.abs(v) < step / 1e6) continue;
+      const y = toPx(cx(0, v))[1]; if (y < 10 || y > H - 10) continue;
+      label(ctx, (v < 0 ? '−j' : 'j') + fmtTick(Math.abs(v), step), tx, y, COL['ink-3'], 'right', 'middle', 11);
+    }
+    label(ctx, 'Re(s) = σ', W - 8, Math.min(H - 24, Math.max(24, ay - 12)), COL['ink-2'], 'right', 'middle', 12);
+    label(ctx, 'Im(s) = jω', Math.min(W - 60, Math.max(8, ax + 8)), 12, COL['ink-2'], 'left', 'middle', 12);
+
+    // asymptotes
+    if (ST.asy && overlayOn('asy')) {
+      const c0 = cx(ST.asy.centroid), [x0, y0] = toPx(c0), L = 3 * Math.max(W, H);
+      ctx.setLineDash([7, 5]); ctx.strokeStyle = COL['ink-3']; ctx.lineWidth = 1.2;
+      for (const a of ST.asy.angles) { const r = (a * Math.PI) / 180; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + L * Math.cos(r), y0 - L * Math.sin(r)); ctx.stroke(); }
+      ctx.setLineDash([]);
+      ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0, y0 - 6); ctx.lineTo(x0, y0 + 6); ctx.stroke();
+      label(ctx, `σa = ${fsig(ST.asy.centroid)}`, x0, y0 + 26, COL['ink-2'], 'center', 'middle', 12);
+    }
+    // pinned design
+    if (S.pinned) {
+      ctx.strokeStyle = COL.pin; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+      for (const b of S.pinned.branches) polyline(ctx, b);
+      ctx.setLineDash([]);
+      for (const z of S.pinned.ctrlZeros) { const [x, y] = toPx(z); drawCircle(ctx, x, y, 6, COL.pin, 1.5); }
+      for (const r of S.pinned.rts) { const [x, y] = toPx(r); ctx.strokeStyle = COL.pin; ctx.lineWidth = 1.5; ctx.strokeRect(x - 5, y - 5, 10, 10); }
+    }
+    // locus
+    ctx.strokeStyle = COL.locus; ctx.lineWidth = 2.2; ctx.lineJoin = 'round';
+    for (const b of ST.locus.branches) polyline(ctx, b);
+    if (S.show.arrows) drawArrows(ctx);
+    // break points
+    if (overlayOn('brk')) for (const b of ST.brk) {
+      const [x, y] = toPx(b.s); if (x < -10 || x > W + 10 || y < -10 || y > H + 10) continue;
+      ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 6); ctx.lineTo(x - 6, y); ctx.closePath();
+      ctx.fillStyle = COL.vellum; ctx.fill(); ctx.strokeStyle = COL.locus; ctx.lineWidth = 2; ctx.stroke();
+      if (b.K > 0) label(ctx, fsig(b.s.re), x, y + (b.s.im >= 0 ? -15 : 15), COL['ink-2'], 'center', 'middle', 11);
+    }
+    // jw crossings
+    if (overlayOn('jw')) for (const j of ST.jw.list) {
+      for (const sg of j.w > 0 ? [1, -1] : [1]) {
+        const [x, y] = toPx(cx(0, sg * j.w)); if (y < -10 || y > H + 10) continue;
+        drawCircle(ctx, x, y, 7, COL.bad, 2);
+        if (sg > 0) { const flip = x > W - 140; label(ctx, `K = ${fsig(j.K)}${j.w > 0 ? `, ω = ${fsig(j.w)}` : ''}`, x + (flip ? -11 : 11), y - (j.w > 0 ? 0 : 14), COL.bad, flip ? 'right' : 'left', 'middle', 12); }
+      }
+    }
+    // departure / arrival angles
+    if (overlayOn('dep')) for (const d of ST.dep) {
+      for (const sg of [1, -1]) {
+        const at = cx(d.at.re, sg * d.at.im), [x, y] = toPx(at), a = (sg * d.angle * Math.PI) / 180;
+        const dir = d.kind === 'departure' ? 1 : -1;
+        ctx.setLineDash([3, 3]); ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dir * 38 * Math.cos(a), y - dir * 38 * Math.sin(a)); ctx.stroke(); ctx.setLineDash([]);
+        if (sg > 0) label(ctx, `θ${d.kind === 'departure' ? 'dep' : 'arr'} = ${fsig(d.angle)}°`, x + 12, y + 16, COL.ink, 'left', 'middle', 12);
+      }
+    }
+    // test point vectors
+    if (S.test && S.show.vectors) {
+      const [tx2, ty2] = toPx(S.test);
+      const sing = [...ST.red.poles.map((p) => ({ p, k: 'pole' })), ...ST.red.zeros.map((p) => ({ p, k: 'zero' }))];
+      for (const { p, k } of sing) {
+        const [x, y] = toPx(p);
+        ctx.strokeStyle = k === 'pole' ? COL['ink-2'] : COL.ctrl; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx2, ty2); ctx.stroke(); ctx.setLineDash([]);
+        const ang = Math.atan2(S.test.im - p.im, S.test.re - p.re);
+        ctx.beginPath(); ctx.arc(x, y, 16, 0, -ang, ang > 0); ctx.stroke();
+      }
+    }
+    // open-loop poles & zeros
+    for (const p of LOOP.plantPoles) { const [x, y] = toPx(p); drawCross(ctx, x, y, 6, COL.ink, 2.2); }
+    for (const z of LOOP.plantZeros) { const [x, y] = toPx(z); drawCircle(ctx, x, y, 6, COL.ink, 2.2, COL.vellum); }
+    for (const p of LOOP.ctrlPoles) { const [x, y] = toPx(p); drawCross(ctx, x, y, 7, COL.ctrl, 2.2); }
+    for (const z of LOOP.ctrlZeros) { const [x, y] = toPx(z); drawCircle(ctx, x, y, 7, COL.ctrl, 2.4, COL.vellum); }
+    multiplicityLabels(ctx, LOOP.poles, COL.ink);
+    multiplicityLabels(ctx, LOOP.zeros, COL.ctrl);
+    // closed-loop poles
+    for (const r of CL.rts) {
+      const [x, y] = toPx(r); if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+      ctx.fillStyle = COL.vellum; ctx.fillRect(x - 7, y - 7, 14, 14);
+      ctx.fillStyle = COL.pole; ctx.fillRect(x - 5, y - 5, 10, 10);
+    }
+    // off-screen pole hints
+    let off = 0; for (const r of CL.rts) { const [x, y] = toPx(r); if (x < -20 || x > W + 20 || y < -20 || y > H + 20) off++; }
+    if (off) label(ctx, `${off} closed-loop pole${off > 1 ? 's' : ''} outside the view: zoom out to see ${off > 1 ? 'them' : 'it'}`, 10, H - 14, COL['ink-2'], 'left', 'middle', 12);
+    // test point
+    if (S.test) {
+      const [x, y] = toPx(S.test);
+      ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, y, 6, 0, 2 * Math.PI); ctx.moveTo(x - 11, y); ctx.lineTo(x - 3, y); ctx.moveTo(x + 3, y); ctx.lineTo(x + 11, y); ctx.moveTo(x, y - 11); ctx.lineTo(x, y - 3); ctx.moveTo(x, y + 3); ctx.lineTo(x, y + 11); ctx.stroke();
+      const tp = RL.testPoint(S.test, ST.red.poles, ST.red.zeros);
+      const onL = tp.angleError < 1.5;
+      label(ctx, `∠L = ${fdec(tp.angle, 1)}°`, x + 12, y - 14, onL ? COL.good : COL.ink, 'left', 'middle', 13);
+    }
+    if (S.predict && S.show.rules && RULES.some((r) => ['asy', 'brk', 'jw', 'dep'].includes(r.key) && !S.revealed.has(r.key)))
+      label(ctx, 'Predict mode: rule overlays stay hidden until you reveal them in Construction rules.', 10, 14, COL['ink-2'], 'left', 'middle', 12);
+    updateSplaneAria();
+  }
+  function polyline(ctx, b) {
+    ctx.beginPath();
+    let pen = false;
+    for (let i = 0; i < b.length; i++) {
+      const [x, y] = toPx(b[i]);
+      if (Math.abs(x) > 1e5 || Math.abs(y) > 1e5) { pen = false; continue; }
+      if (!pen) { ctx.moveTo(x, y); pen = true; } else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  function drawArrows(ctx) {
+    const gap = 110;
+    ctx.fillStyle = COL.locus;
+    for (const b of ST.locus.branches) {
+      let acc = 40;
+      for (let i = 1; i < b.length; i++) {
+        const [x0, y0] = toPx(b[i - 1]), [x1, y1] = toPx(b[i]);
+        const d = Math.hypot(x1 - x0, y1 - y0);
+        if (!isFinite(d) || d > 500) continue;
+        const inside = x1 > 8 && x1 < SP.W - 8 && y1 > 8 && y1 < SP.H - 8;
+        if (!inside) continue;
+        acc += d;
+        if (acc >= gap && d > 0.01) {
+          acc = 0;
+          const a = Math.atan2(y1 - y0, x1 - x0);
+          ctx.beginPath(); ctx.moveTo(x1 + 6 * Math.cos(a), y1 + 6 * Math.sin(a));
+          ctx.lineTo(x1 + 6 * Math.cos(a + 2.5), y1 + 6 * Math.sin(a + 2.5));
+          ctx.lineTo(x1 + 6 * Math.cos(a - 2.5), y1 + 6 * Math.sin(a - 2.5)); ctx.closePath(); ctx.fill();
+        }
+      }
+    }
+  }
+  function updateSplaneAria() {
+    const poles = groupRoots(CL.rts).map((g) => (g.pair ? fcomplex(g.r).replace(/ [+−] j/, ' ± j') : fdec(g.r.re, 3))).join('; ');
+    SP.cv.setAttribute('aria-label', `Root locus with ${ST.n} branches. At K = ${fsig(S.K)} the closed-loop poles are ${poles}. The tables below list the same values.`);
+  }
+
+  /* ---------- s-plane picking ---------- */
+  function nearestLocus(px, py) {
+    let best = null;
+    for (let bi = 0; bi < ST.locus.branches.length; bi++) {
+      const b = ST.locus.branches[bi];
+      let [x0, y0] = toPx(b[0]);
+      for (let i = 1; i < b.length; i++) {
+        const [x1, y1] = toPx(b[i]);
+        const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy;
+        let t = L2 > 0 ? ((px - x0) * dx + (py - y0) * dy) / L2 : 0;
+        t = Math.max(0, Math.min(1, t));
+        const qx = x0 + t * dx, qy = y0 + t * dy, d = Math.hypot(px - qx, py - qy);
+        if (!best || d < best.d) best = { d, qx, qy, bi, i, t };
+        x0 = x1; y0 = y1;
+      }
+    }
+    if (!best) return null;
+    const s = toS(best.qx, best.qy);
+    const tp = RL.testPoint(s, LOOP.poles, LOOP.zeros);
+    let K = tp.Kneeded;
+    if (!isFinite(K) || K <= 0) { const K0 = ST.locus.K[best.i - 1], K1 = ST.locus.K[best.i]; K = K0 + best.t * (K1 - K0); }
+    best.s = s; best.K = K;
+    return best;
+  }
+  function hitControllerZero(px, py) {
+    const zs = LOOP.ctrlZeros;
+    for (let i = 0; i < zs.length; i++) { const [x, y] = toPx(zs[i]); if (Math.hypot(px - x, py - y) < 13) return i; }
+    return -1;
+  }
+  function hitClosedLoopPole(px, py) {
+    for (const r of CL.rts) { const [x, y] = toPx(r); if (Math.hypot(px - x, py - y) < 12) return true; }
+    return false;
+  }
+  function evtPos(e) { const r = SP.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+
+  SP.cv.addEventListener('pointerdown', (e) => {
+    const [x, y] = evtPos(e);
+    SP.cv.setPointerCapture(e.pointerId);
+    stopSweep();
+    const zi = hitControllerZero(x, y);
+    if (zi >= 0) { SP.drag = { kind: 'zero', idx: zi }; SP.cv.style.cursor = 'ew-resize'; return; }
+    if (hitClosedLoopPole(x, y)) { SP.drag = { kind: 'pole' }; SP.cv.style.cursor = 'grabbing'; return; }
+    SP.drag = { kind: 'maybe', x0: x, y0: y, cx0: S.view.cx, cy0: S.view.cy, moved: false };
+  });
+  SP.cv.addEventListener('pointermove', (e) => {
+    const [x, y] = evtPos(e);
+    const d = SP.drag;
+    if (d && d.kind === 'zero') { moveZero(d.idx, toS(x, y)); return; }
+    if (d && d.kind === 'pole') { const n = nearestLocus(x, y); if (n) setK(n.K, true); return; }
+    if (d && d.kind === 'maybe') {
+      if (!d.moved && Math.hypot(x - d.x0, y - d.y0) > 5) { d.moved = true; SP.cv.style.cursor = 'grabbing'; }
+      if (d.moved) { S.view.cx = d.cx0 - (x - d.x0) / SP.ppu; S.view.cy = d.cy0 + (y - d.y0) / SP.ppu; scheduleDraw(); }
+      return;
+    }
+    hoverTip(x, y);
+  });
+  SP.cv.addEventListener('pointerup', (e) => {
+    const [x, y] = evtPos(e);
+    const d = SP.drag; SP.drag = null; SP.cv.style.cursor = 'crosshair';
+    if (!d) return;
+    if (d.kind === 'zero') { update('struct'); return; }
+    if (d.kind === 'pole') { update('gain'); return; }
+    if (d.kind === 'maybe') {
+      if (d.moved) { update('struct'); return; }
+      const n = nearestLocus(x, y);
+      if (n && n.d < 7 && n.K >= KMIN && n.K <= KMAX) { S.test = n.s; setK(n.K); announce(`K set to ${fsig(n.K)} at s = ${fcomplex(n.s, 2)}`); }
+      else { S.test = toS(x, y); update('test'); }
+    }
+  });
+  SP.cv.addEventListener('pointerleave', () => { SP.tip.style.display = 'none'; });
+
+  function hoverTip(x, y) {
+    let html = '';
+    const zi = hitControllerZero(x, y);
+    if (zi >= 0) html = `<b>Controller zero</b> at s = ${fcomplex(LOOP.ctrlZeros[zi], 2)}<br>Drag to move it.`;
+    else if (hitClosedLoopPole(x, y)) {
+      let best = null; for (const r of CL.rts) { const [px, py] = toPx(r), dd = Math.hypot(px - x, py - y); if (!best || dd < best.dd) best = { r, dd }; }
+      const r = best.r, wn = cabs(r), z = wn > 0 ? -r.re / wn : 1;
+      html = `<b>Closed-loop pole</b> s = ${fcomplex(r, 3)}<br>ζ = ${fdec(z, 3)}, ωn = ${fsig(wn)} rad/s<br>Drag along the locus to change K.`;
+    } else {
+      for (const b of ST.brk) { const [px, py] = toPx(b.s); if (Math.hypot(px - x, py - y) < 9) html = `<b>Break point</b> s = ${fcomplex(b.s, 3)}<br>K = ${fsig(b.K)}`; }
+      for (const j of ST.jw.list) for (const sg of [1, -1]) { const [px, py] = toPx(cx(0, sg * j.w)); if (Math.hypot(px - x, py - y) < 9) html = `<b>jω-axis crossing</b> s = ${j.w > 0 ? (sg > 0 ? '' : '−') + 'j' + fsig(j.w) : '0'}<br>K = ${fsig(j.K)}`; }
+      if (!html) {
+        const n = nearestLocus(x, y);
+        if (n && n.d < 7) html = `<b>On the locus</b> K = ${fsig(n.K)}<br>s = ${fcomplex(n.s, 2)}. Click to set this gain.`;
+        else {
+          const s = toS(x, y), wn = cabs(s);
+          html = `s = ${fcomplex(s, 2)}${s.re < 0 && wn > 0 ? `<br>ζ = ${fdec(-s.re / wn, 2)}, ωn = ${fsig(wn)}` : ''}<br><span class="muted">Click to test the angle condition here.</span>`;
+        }
+      }
+    }
+    SP.tip.innerHTML = html; SP.tip.style.display = 'block';
+    const bw = SP.tip.offsetWidth, bh = SP.tip.offsetHeight;
+    SP.tip.style.left = Math.min(SP.W - bw - 4, x + 14) + 'px';
+    SP.tip.style.top = Math.max(4, y - bh - 10) + 'px';
+  }
+
+  function moveZero(idx, s) {
+    const zm = zMax();
+    const sig = +Math.min(zm, Math.max(0.01, -s.re)).toFixed(2);
+    if (S.ctrl === 'PI') S.P.PI.z = sig;
+    else if (S.ctrl === 'PD') S.P.PD.z = sig;
+    else if (S.ctrl === 'PID') {
+      if (S.P.PID.complex) { S.P.PID.a = sig; S.P.PID.b = +Math.min(zm, Math.max(0.05, Math.abs(s.im))).toFixed(2); }
+      else if (idx === 0) S.P.PID.z1 = sig; else S.P.PID.z2 = sig;
+    }
+    syncZeroInputs();
+    update('struct', true);
+  }
+
+  SP.cv.addEventListener('keydown', (e) => {
+    const big = e.shiftKey ? 5 : 1, st = (S.view.R / 50) * big;
+    if (!S.test && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) S.test = cx(S.view.cx, S.view.R * 0.3);
+    let handled = true;
+    switch (e.key) {
+      case 'ArrowLeft': S.test = cx(S.test.re - st, S.test.im); break;
+      case 'ArrowRight': S.test = cx(S.test.re + st, S.test.im); break;
+      case 'ArrowUp': S.test = cx(S.test.re, S.test.im + st); break;
+      case 'ArrowDown': S.test = cx(S.test.re, S.test.im - st); break;
+      case 'Enter': if (S.test) setKFromTest(false); break;
+      case 's': case 'S': if (S.test) setKFromTest(true); break;
+      case 'Escape': S.test = null; break;
+      case '+': case '=': zoom(1 / 1.4); return e.preventDefault();
+      case '-': case '_': zoom(1.4); return e.preventDefault();
+      default: handled = false;
+    }
+    if (handled) { e.preventDefault(); update('test'); }
+  });
+  function setKFromTest(snap) {
+    if (!S.test) return;
+    if (snap) {
+      const [px, py] = toPx(S.test), n = nearestLocus(px, py);
+      if (n) { S.test = n.s; setK(Math.min(KMAX, Math.max(KMIN, n.K))); announce(`Snapped to the locus: K = ${fsig(n.K)}`); }
+      return;
+    }
+    const tp = RL.testPoint(S.test, LOOP.poles, LOOP.zeros);
+    if (tp.angleError < 2) { setK(Math.min(KMAX, Math.max(KMIN, tp.Kneeded))); announce(`K set to ${fsig(tp.Kneeded)}`); }
+    else announce(`Not on the locus: the angle is ${fdec(tp.angle, 1)} degrees, not 180.`);
+  }
+  function zoom(f) { S.view.R *= f; update('struct'); }
+  $('#zoomIn').addEventListener('click', () => zoom(1 / 1.4));
+  $('#zoomOut').addEventListener('click', () => zoom(1.4));
+  $('#zoomFit').addEventListener('click', () => { S.view = null; update('struct-fit'); });
+
+  /* ================= step response ================= */
+  const STP = { cv: $('#step'), tip: $('#stTip'), hoverT: null, geo: null };
+  function pinnedSim(Tw) { return S.pinned ? RL.stepResponse(S.pinned.B, S.pinned.A, Tw, 600) : null; }
+  function drawStep() {
+    const { ctx, W, H } = fitCanvas(STP.cv);
+    ctx.fillStyle = COL.vellum; ctx.fillRect(0, 0, W, H);
+    const m = { l: 48, r: 14, t: 24, b: 38 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const sim = CL.sim, Tw = CL.Tw, pin = pinnedSim(Tw);
+    let ymin = 0, ymax = 1.2;
+    const scan = (y) => { for (const v of y) if (isFinite(v)) { ymin = Math.min(ymin, v); ymax = Math.max(ymax, v); } };
+    scan(sim.y); if (pin) scan(pin.y);
+    if (S.spec.os.on && isFinite(CL.yss)) ymax = Math.max(ymax, CL.yss * (1 + S.spec.os.val / 100) + 0.05);
+    ymin = Math.max(ymin, -1.5); ymax = Math.min(ymax * 1.06, 3);
+    if (ymax - ymin < 0.5) ymax = ymin + 0.5;
+    const X = (t) => m.l + (t / Tw) * pw, Y = (v) => m.t + (1 - (v - ymin) / (ymax - ymin)) * ph;
+    STP.geo = { m, pw, ph, X, Y, Tw, ymin, ymax, pin };
+    // grid
+    const xs = niceStep(Tw, 8), ys = niceStep(ymax - ymin, 6);
+    ctx.lineWidth = 1; ctx.strokeStyle = COL['grid-major'];
+    for (let t = 0; t <= Tw + 1e-9; t += xs) { ctx.beginPath(); ctx.moveTo(X(t), m.t); ctx.lineTo(X(t), m.t + ph); ctx.stroke(); label(ctx, fmtTick(t, xs), X(t), m.t + ph + 12, COL['ink-3'], 'center', 'middle', 11, false); }
+    for (let v = Math.ceil(ymin / ys) * ys; v <= ymax + 1e-9; v += ys) { ctx.beginPath(); ctx.moveTo(m.l, Y(v)); ctx.lineTo(m.l + pw, Y(v)); ctx.stroke(); label(ctx, fmtTick(v, ys), m.l - 6, Y(v), COL['ink-3'], 'right', 'middle', 11, false); }
+    ctx.strokeStyle = COL.axis; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(m.l, m.t); ctx.lineTo(m.l, m.t + ph); ctx.lineTo(m.l + pw, m.t + ph); ctx.stroke();
+    label(ctx, 'Time t (s)', m.l + pw, H - 6, COL['ink-2'], 'right', 'bottom', 12, false);
+    ctx.save(); ctx.translate(12, m.t + ph / 2); ctx.rotate(-Math.PI / 2); label(ctx, 'Output y(t)', 0, 0, COL['ink-2'], 'center', 'middle', 12, false); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.rect(m.l, m.t, pw, ph); ctx.clip();
+    // band & spec
+    if (isFinite(CL.yss)) { const b = 0.02 * Math.abs(CL.yss); ctx.fillStyle = COL['wash-good']; ctx.fillRect(m.l, Y(CL.yss + b), pw, Y(CL.yss - b) - Y(CL.yss + b)); }
+    ctx.setLineDash([6, 4]); ctx.lineWidth = 1.3;
+    ctx.strokeStyle = COL['ink-3']; ctx.beginPath(); ctx.moveTo(m.l, Y(1)); ctx.lineTo(m.l + pw, Y(1)); ctx.stroke();
+    ctx.strokeStyle = COL.good;
+    if (S.spec.os.on && isFinite(CL.yss)) { const yl = Y(CL.yss * (1 + S.spec.os.val / 100)); ctx.beginPath(); ctx.moveTo(m.l, yl); ctx.lineTo(m.l + pw, yl); ctx.stroke(); }
+    if (S.spec.ts.on) { const xl = X(S.spec.ts.val); ctx.beginPath(); ctx.moveTo(xl, m.t); ctx.lineTo(xl, m.t + ph); ctx.stroke(); }
+    ctx.setLineDash([]);
+    // pinned
+    if (pin) { ctx.strokeStyle = COL.pin; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); trace(ctx, pin, X, Y); ctx.setLineDash([]); }
+    // current
+    ctx.strokeStyle = COL.locus; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; trace(ctx, sim, X, Y);
+    ctx.restore();
+    if (S.spec.os.on && isFinite(CL.yss)) label(ctx, `%OS limit`, m.l + pw - 4, Y(CL.yss * (1 + S.spec.os.val / 100)) - 9, COL.good, 'right', 'middle', 11);
+    if (S.spec.ts.on && S.spec.ts.val <= Tw) label(ctx, `Ts limit ${fnice(S.spec.ts.val)} s`, X(S.spec.ts.val), 11, COL.good, 'center', 'middle', 11, false);
+    // annotations
+    const mt = CL.metrics;
+    if (CL.clsT === 'stable' && mt) {
+      if (mt.os > 0.05 && isFinite(mt.Tp) && mt.Tp <= Tw) {
+        const x = X(mt.Tp), y = Y(mt.ymax);
+        drawCircle(ctx, x, y, 4.5, COL.locus, 2, COL.vellum);
+        label(ctx, `peak ${fdec(mt.os, 1)} % at ${fsig(mt.Tp)} s`, x + 8, y - 10, COL.ink, 'left', 'middle', 12);
+      }
+      if (isFinite(mt.Ts) && mt.Ts <= Tw) {
+        const x = X(mt.Ts); ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, m.t + ph - 7); ctx.lineTo(x, m.t + ph + 4); ctx.stroke();
+        label(ctx, `Ts = ${fsig(mt.Ts)} s`, x + 4, m.t + ph - 12, COL.ink, x > m.l + pw - 90 ? 'right' : 'left', 'middle', 12);
+      }
+    } else {
+      const msg = CL.clsT === 'unstable' ? 'Unstable: the output grows without bound' : 'Marginally stable: the oscillation never dies out';
+      label(ctx, msg, m.l + 10, m.t + 12, CL.clsT === 'unstable' ? COL.bad : COL.warn, 'left', 'middle', 13);
+    }
+    if (STP.hoverT != null) drawStepCross(ctx);
+    STP.cv.setAttribute('aria-label', CL.clsT === 'stable' && mt ? `Step response: overshoot ${fdec(mt.os, 1)} percent, settling time ${fsig(mt.Ts)} seconds, final value ${fdec(CL.yss, 3)}.` : `Step response: ${CL.clsT}.`);
+    renderStepLegend();
+  }
+  function trace(ctx, sim, X, Y) {
+    ctx.beginPath(); let pen = false;
+    for (let k = 0; k < sim.t.length; k++) {
+      const v = sim.y[k]; if (!isFinite(v)) break;
+      const yy = Y(Math.max(-50, Math.min(50, v)));
+      if (!pen) { ctx.moveTo(X(sim.t[k]), yy); pen = true; } else ctx.lineTo(X(sim.t[k]), yy);
+    }
+    ctx.stroke();
+  }
+  function valAt(sim, t) {
+    const n = sim.t.length - 1, h = sim.t[1] - sim.t[0], k = Math.max(0, Math.min(n - 1, Math.floor(t / h)));
+    const a = sim.y[k], b = sim.y[k + 1], f = (t - sim.t[k]) / h;
+    return a + (b - a) * Math.max(0, Math.min(1, f));
+  }
+  function drawStepCross(ctx) {
+    const g = STP.geo, t = STP.hoverT, x = g.X(t);
+    ctx.strokeStyle = COL['ink-2']; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, g.m.t); ctx.lineTo(x, g.m.t + g.ph); ctx.stroke();
+    const yc = valAt(CL.sim, t);
+    if (isFinite(yc)) drawCircle(ctx, x, g.Y(Math.max(g.ymin, Math.min(g.ymax, yc))), 4, COL.locus, 2, COL.vellum);
+    let rows = `<b>${isFinite(yc) ? fdec(yc, 3) : '—'}</b> <span class="muted">current</span>`;
+    if (g.pin) { const yp = valAt(g.pin, t); if (isFinite(yp)) drawCircle(ctx, x, g.Y(Math.max(g.ymin, Math.min(g.ymax, yp))), 4, COL.pin, 2, COL.vellum); rows += `<br><b>${isFinite(yp) ? fdec(yp, 3) : '—'}</b> <span class="muted">pinned</span>`; }
+    STP.tip.innerHTML = `t = ${fsig(t)} s<br>${rows}`;
+    STP.tip.style.display = 'block';
+    const bw = STP.tip.offsetWidth;
+    STP.tip.style.left = (x + 12 + bw > g.m.l + g.pw ? x - bw - 12 : x + 12) + 'px';
+    STP.tip.style.top = g.m.t + 6 + 'px';
+  }
+  STP.cv.addEventListener('pointermove', (e) => {
+    const r = STP.cv.getBoundingClientRect(), g = STP.geo; if (!g) return;
+    const x = e.clientX - r.left;
+    if (x < g.m.l || x > g.m.l + g.pw) { STP.hoverT = null; STP.tip.style.display = 'none'; drawStep(); return; }
+    STP.hoverT = ((x - g.m.l) / g.pw) * g.Tw; drawStep();
+  });
+  STP.cv.addEventListener('pointerleave', () => { STP.hoverT = null; STP.tip.style.display = 'none'; drawStep(); });
+  STP.cv.addEventListener('keydown', (e) => {
+    const g = STP.geo; if (!g) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const d = (g.Tw / 100) * (e.shiftKey ? 10 : 1) * (e.key === 'ArrowRight' ? 1 : -1);
+      STP.hoverT = Math.max(0, Math.min(g.Tw, (STP.hoverT == null ? 0 : STP.hoverT) + d)); drawStep();
+    } else if (e.key === 'Escape') { STP.hoverT = null; STP.tip.style.display = 'none'; drawStep(); }
+  });
+  STP.cv.addEventListener('blur', () => { STP.hoverT = null; STP.tip.style.display = 'none'; drawStep(); });
+
+  /* ================= legends ================= */
+  const key = {
+    line: (c, dash) => `<svg width="22" height="10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" stroke="${c}" stroke-width="2.2" ${dash ? 'stroke-dasharray="5 3"' : ''}/></svg>`,
+    cross: (c) => `<svg width="12" height="12" aria-hidden="true"><path d="M2 2L10 10M2 10L10 2" stroke="${c}" stroke-width="2"/></svg>`,
+    circ: (c) => `<svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="${c}" stroke-width="2"/></svg>`,
+    sq: (c) => `<svg width="12" height="12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="${c}"/></svg>`,
+    area: (c) => `<svg width="14" height="12" aria-hidden="true"><rect x="0" y="1" width="14" height="10" fill="${c}" stroke="${COL.good}" stroke-dasharray="3 2"/></svg>`,
+  };
+  function renderLegend() {
+    const items = [
+      [key.line(COL.locus), 'Root locus'], [key.cross(COL.ink) + key.circ(COL.ink), 'Plant poles, zeros'],
+    ];
+    if (LOOP.ctrlPoles.length || LOOP.ctrlZeros.length) items.push([key.cross(COL.ctrl) + key.circ(COL.ctrl), 'Controller poles, zeros']);
+    items.push([key.sq(COL.pole), `Closed-loop poles at K = ${fsig(S.K)}`]);
+    if (S.show.spec && (S.spec.os.on || S.spec.ts.on)) items.push([key.area(COL['wash-good']), 'Meets spec']);
+    if (S.pinned) items.push([key.line(COL.pin, true), 'Pinned design']);
+    $('#spLegend').innerHTML = items.map(([k, t]) => `<span>${k}${t}</span>`).join('');
+  }
+  function renderStepLegend() {
+    const items = [[key.line(COL.locus), 'Current design'], [key.line(COL['ink-3'], true), 'Reference']];
+    if (S.pinned) items.push([key.line(COL.pin, true), 'Pinned: ' + S.pinned.label]);
+    $('#stepLegend').innerHTML = items.map(([k, t]) => `<span>${k}${t}</span>`).join('');
+  }
+
+  /* ================= readouts ================= */
+  function clsChip(cls) {
+    const t = { stable: ['✓', 'Stable'], unstable: ['✕', 'Unstable'], marginal: ['◐', 'Marginally stable'] }[cls];
+    return `<span class="status ${cls}"><span aria-hidden="true">${t[0]}</span>${t[1]}</span>`;
+  }
+  function rangeText() {
+    const st = ST.stab, iv = st.filter((s) => s.cls === 'stable');
+    const show = (s) => (s.lo === 0 ? (s.hi === Infinity ? 'all K > 0' : `0 < K < ${fsig(s.hi)}`) : s.hi === Infinity ? `K > ${fsig(s.lo)}` : `${fsig(s.lo)} < K < ${fsig(s.hi)}`);
+    if (iv.length) return iv.map(show).join(' and ');
+    const mg = st.filter((s) => s.cls === 'marginal');
+    return 'no K > 0' + (mg.length ? ` (marginal for ${mg.map(show).join(', ').replace('all K > 0', 'every K')})` : '');
+  }
+  function renderTitleBlock() {
+    const num = factorsHTML(LOOP.zeros), den = factorsHTML(LOOP.poles);
+    $('#tbL').innerHTML = `L(s) = K ${frac(num, den)}`;
+    const g = LAB.gains(S.ctrl, S.P, S.K, S.plant.kg);
+    $('#tbK').innerHTML = `K = ${fsig(S.K)}${S.plant.kg !== 1 ? `<div class="muted" style="font-size:13px;font-weight:400">K<sub>c</sub> = K / k<sub>g</sub> = ${fsig(g.Kc)}</div>` : ''}`;
+    $('#tbCls').innerHTML = clsChip(CL.cls);
+    $('#tbRange').textContent = rangeText();
+  }
+  function renderReadout() {
+    // poles
+    const rows = [];
+    const domKey = CL.dom ? CL.dom.re : null;
+    const items = groupRoots(CL.rts).sort((a, b) => b.r.re - a.r.re);
+    for (const it of items) {
+      const r = it.r, wn = cabs(r), z = wn > 1e-12 ? -r.re / wn : NaN;
+      const isDom = CL.dom && Math.abs(r.re - domKey) < 1e-6 * (1 + Math.abs(domKey)) && Math.abs(Math.abs(r.im) - Math.abs(CL.dom.im)) < 1e-6 * (1 + wn);
+      const canc = CL.cancelled.some((c) => cabs(RL.csub(c, r)) < 1e-5 * (1 + wn));
+      const sTxt = it.pair ? `${fdec(r.re, 3)} ± j${fdec(Math.abs(r.im), 3)}` : fdec(r.re, 3);
+      rows.push(`<tr class="${isDom ? 'dom' : ''}"><td>${sTxt}${it.mult > 1 ? ` <span class="muted">(×${it.mult})</span>` : ''}${isDom ? ' <span class="tag">dominant</span>' : ''}${canc ? ' <span class="muted">cancelled by a zero</span>' : ''}</td><td class="num">${it.pair || r.re < 0 ? fdec(z, 3) : '—'}</td><td class="num">${fsig(wn)}</td></tr>`);
+    }
+    $('#poleTable').innerHTML = `<caption class="sr-only">Closed-loop poles at K = ${fsig(S.K)}</caption><thead><tr><th>Closed-loop pole s</th><th class="num">ζ</th><th class="num">ωn (rad/s)</th></tr></thead><tbody>${rows.join('')}</tbody>`;
+    // metrics
+    const mt = CL.metrics, est = CL.est, st = CL.clsT === 'stable';
+    const sp = S.spec;
+    const chk = (on, ok, lim) => (on ? `${ok ? '<span class="ok">✓</span>' : '<span class="no">✕</span>'} ≤ ${lim}<span class="sr-only">${ok ? ', met' : ', not met'}</span>` : '<span class="muted">—</span>');
+    const r = [];
+    r.push(['Overshoot', st ? `${fdec(mt.os, 1)} %` : '—', est ? `${fdec(est.os, 1)} %` : '—', chk(sp.os.on, st && mt.os <= sp.os.val + 1e-9, `${fnice(sp.os.val)} %`)]);
+    r.push(['Settling time', st ? (isFinite(mt.Ts) ? `${fsig(mt.Ts)} s` : `> ${fsig(CL.T1)} s`) : '—', est ? `${fsig(est.Ts)} s` : '—', chk(sp.ts.on, st && mt.Ts <= sp.ts.val + 1e-9, `${fnice(sp.ts.val)} s`)]);
+    r.push(['Rise time', st && isFinite(mt.tr) ? `${fsig(mt.tr)} s` : '—', '', '']);
+    r.push(['Peak time', st && isFinite(mt.Tp) ? `${fsig(mt.Tp)} s` : '—', est && est.complex ? `${fsig(est.Tp)} s` : '—', '']);
+    r.push(['Step error', st ? `${fdec(CL.ess * 100, 2)} %` : '—', '', chk(sp.ess.on, st && Math.abs(CL.ess) * 100 <= sp.ess.val + 1e-9, `${fnice(sp.ess.val)} %`)]);
+    $('#metricTable').innerHTML = `<thead><tr><th>Measure</th><th class="num">Simulated</th><th class="num" title="Second-order formulas applied to the dominant pole(s)">Estimate</th><th>Spec</th></tr></thead><tbody>${r.map((x) => `<tr><td>${x[0]}</td><td class="num">${x[1]}</td><td class="num">${x[2]}</td><td class="nw">${x[3]}</td></tr>`).join('')}</tbody>` +
+      (st ? '' : `<tbody><tr><td colspan="4">${clsChip(CL.clsT)}: no step-response measures at this gain.</td></tr></tbody>`) +
+      `<caption style="caption-side:bottom;text-align:left;font:13px/1.45 var(--prose);color:var(--ink-3);padding-top:6px">Settling time uses the 2 % band, rise time 10–90 %. Estimate: second-order formulas %OS = 100e<sup>−ζπ/√(1−ζ²)</sup>, Ts = 4/(ζω<sub>n</sub>), Tp = π/ω<sub>d</sub> applied to the dominant poles.</caption>`;
+    renderTestPanel();
+  }
+  function renderTestPanel() {
+    const box = $('#testPanel');
+    if (!S.test) { box.hidden = true; return; }
+    box.hidden = false;
+    const tp = RL.testPoint(S.test, ST.red.poles, ST.red.zeros);
+    const onL = tp.angleError < 1.5;
+    const zs = tp.parts.filter((p) => p.type === 'zero'), ps = tp.parts.filter((p) => p.type === 'pole');
+    const sumZ = zs.reduce((a, p) => a + p.angle, 0), sumP = ps.reduce((a, p) => a + p.angle, 0);
+    const at = (p) => (Math.abs(p.im) < 1e-12 ? fdec(p.re, 2) : fcomplex(p, 2));
+    const rowsZ = zs.map((p) => `<tr><td>zero at ${at(p.at)}</td><td class="num">+ ${fdec(p.angle, 1)}°</td></tr>`).join('');
+    const rowsP = ps.map((p) => `<tr><td>pole at ${at(p.at)}</td><td class="num">− ${fdec(p.angle, 1)}°</td></tr>`).join('');
+    box.innerHTML = `<h3 style="margin-top:0">Test point s = ${fcomplex(S.test, 2)}</h3>
+      <table style="font-size:13px"><caption class="sr-only">Angle of the vector from each open-loop pole and zero to the test point</caption><thead><tr><th>Vector from</th><th class="num">Angle ∠(s − ·)</th></tr></thead><tbody>${rowsZ}${rowsP}</tbody></table>
+      <p class="verdict">∠L = ${fdec(sumZ, 1)}° − ${fdec(sumP, 1)}° = <b>${fdec(sumZ - sumP, 1)}°</b>, which is ${fdec(tp.angle, 1)}° after wrapping.
+      ${onL ? `That is an odd multiple of 180°, so <b>s is on the locus</b>. Magnitude condition: K = Π|s − p| / Π|s − z| = <b>${fsig(tp.Kneeded)}</b>.` : `It is ${fdec(tp.angleError, 1)}° away from ±180°, so <b>s is not on the locus</b>.`}</p>
+      <div class="btn-row"><button class="btn primary" type="button" id="tpSet" ${onL && tp.Kneeded >= KMIN && tp.Kneeded <= KMAX ? '' : 'disabled'}>${onL ? `Set K = ${fsig(tp.Kneeded)} here` : 'Set K here (point must be on the locus)'}</button>
+      <button class="btn" type="button" id="tpSnap">Snap to nearest locus point</button><button class="btn quiet" type="button" id="tpClear">Clear test point</button></div>`;
+    $('#tpSet').onclick = () => setKFromTest(false);
+    $('#tpSnap').onclick = () => setKFromTest(true);
+    $('#tpClear').onclick = () => { S.test = null; update('test'); };
+  }
+
+  /* ================= controls ================= */
+  const modelSel = $('#model');
+  modelSel.innerHTML = MODELS.map((m) => `<option value="${m.id}">${m.name}</option>`).join('');
+  function renderPlantInfo() {
+    const m = modelById(S.modelId), p = S.plant;
+    $('#plantFormula').innerHTML = `G(s) = ${p.kg !== 1 ? fsig(p.kg) + ' ' : ''}${frac(factorsHTML(p.zeros), factorsHTML(p.poles))}`;
+    $('#plantDesc').textContent = m.desc;
+    $('#customBox').hidden = !m.custom;
+  }
+  modelSel.addEventListener('change', () => loadModel(modelSel.value));
+  function loadModel(id, opts = {}) {
+    stopSweep();
+    S.modelId = id; modelSel.value = id;
+    const m = modelById(id);
+    S.P = defaultParams(m);
+    S.K = opts.K != null ? opts.K : m.K;
+    S.test = null; S.pinned = null; S.view = null; S.revealed.clear();
+    S.plant = currentPlant();
+    renderZeroKnobs();
+    update('struct-fit');
+  }
+  $('#cApply').addEventListener('click', () => {
+    const err = $('#cErr'); err.textContent = '';
+    const P = RL.parseRoots($('#cPoles').value), Z = RL.parseRoots($('#cZeros').value), kg = parseFloat($('#cGain').value);
+    if (P.error) return (err.textContent = 'Poles: ' + P.error);
+    if (Z.error) return (err.textContent = 'Zeros: ' + Z.error);
+    if (!P.list.length) return (err.textContent = 'Enter at least one pole.');
+    if (P.list.length > 7) return (err.textContent = 'Use at most 7 poles.');
+    if (Z.list.length >= P.list.length) return (err.textContent = 'The plant must have fewer zeros than poles (strictly proper).');
+    if ([...P.list, ...Z.list].some((z) => cabs(z) > 50)) return (err.textContent = 'Keep every pole and zero within 50 of the origin.');
+    if (!(kg > 0)) return (err.textContent = 'The plant gain must be a positive number (the lab draws the K > 0 locus).');
+    S.custom = { poles: P.list, zeros: Z.list, kg };
+    loadModel('custom');
+    announce('Custom plant loaded.');
+  });
+
+  document.querySelectorAll('input[name=ctrl]').forEach((r) => r.addEventListener('change', () => { if (r.checked) setController(r.value); }));
+  function setController(t) {
+    stopSweep();
+    S.ctrl = t; $('#ct-' + t).checked = true;
+    S.test = null; S.revealed.clear();
+    renderZeroKnobs();
+    update('struct-fit');
+  }
+  function knob(id, lbl, val, min, max, stepv) {
+    return `<div class="knob"><div class="lbl"><label for="${id}">${lbl}</label></div><div class="row"><input type="range" id="${id}-r" min="${min}" max="${max}" step="${stepv}" value="${val}" aria-label="${lbl.replace(/<[^>]+>/g, '')}"><input type="number" id="${id}" min="${min}" max="${max}" step="${stepv}" value="${val}"></div></div>`;
+  }
+  function renderZeroKnobs() {
+    const box = $('#zeroKnobs'), zm = zMax(), P = S.P;
+    let h = '';
+    if (S.ctrl === 'PI') h = knob('zPI', 'PI zero at s = −z<sub>i</sub>', P.PI.z, 0.01, zm, 0.01);
+    else if (S.ctrl === 'PD') h = knob('zPD', 'PD zero at s = −z<sub>d</sub>', P.PD.z, 0.01, zm, 0.01);
+    else if (S.ctrl === 'PID') {
+      h = `<label class="row" style="margin-top:10px"><input type="checkbox" id="pidCx" ${P.PID.complex ? 'checked' : ''}> Complex-conjugate zeros</label>`;
+      h += P.PID.complex
+        ? knob('zA', 'Zeros at s = −a ± jb: a', P.PID.a, 0.01, zm, 0.01) + knob('zB', 'b', P.PID.b, 0.05, zm, 0.01)
+        : knob('z1', 'First zero at s = −z<sub>1</sub>', P.PID.z1, 0.01, zm, 0.01) + knob('z2', 'Second zero at s = −z<sub>2</sub>', P.PID.z2, 0.01, zm, 0.01);
+    }
+    box.innerHTML = h;
+    const bind = (id, set) => {
+      const r = $('#' + id + '-r'), n = $('#' + id);
+      if (!r) return;
+      r.addEventListener('input', () => { n.value = r.value; set(+r.value); update('struct', true); });
+      r.addEventListener('change', () => update('struct'));
+      n.addEventListener('change', () => {
+        let v = parseFloat(n.value);
+        if (!isFinite(v)) v = +r.value;
+        v = Math.min(+n.max, Math.max(+n.min, v)); n.value = v; r.value = v; set(v); update('struct');
+      });
+    };
+    bind('zPI', (v) => (S.P.PI.z = v));
+    bind('zPD', (v) => (S.P.PD.z = v));
+    bind('z1', (v) => (S.P.PID.z1 = v));
+    bind('z2', (v) => (S.P.PID.z2 = v));
+    bind('zA', (v) => (S.P.PID.a = v));
+    bind('zB', (v) => (S.P.PID.b = v));
+    const cxb = $('#pidCx');
+    if (cxb) cxb.addEventListener('change', () => {
+      S.P.PID.complex = cxb.checked;
+      if (cxb.checked) { S.P.PID.a = +((S.P.PID.z1 + S.P.PID.z2) / 2).toFixed(2); S.P.PID.b = Math.max(0.05, +(Math.abs(S.P.PID.z2 - S.P.PID.z1) / 2).toFixed(2)) || 1; }
+      else { S.P.PID.z1 = Math.max(0.01, +(S.P.PID.a - S.P.PID.b).toFixed(2)); S.P.PID.z2 = +(S.P.PID.a + S.P.PID.b).toFixed(2); }
+      renderZeroKnobs(); update('struct');
+    });
+  }
+  function syncZeroInputs() {
+    const set = (id, v) => { const r = $('#' + id + '-r'), n = $('#' + id); if (r) { r.value = v; n.value = v; } };
+    set('zPI', S.P.PI.z); set('zPD', S.P.PD.z); set('z1', S.P.PID.z1); set('z2', S.P.PID.z2); set('zA', S.P.PID.a); set('zB', S.P.PID.b);
+  }
+  function renderControllerInfo() {
+    const P = S.P, g = LAB.gains(S.ctrl, P, S.K, S.plant.kg);
+    const Kc = '<var>K</var><sub>c</sub>';
+    let f;
+    switch (S.ctrl) {
+      case 'P': f = `C(s) = ${Kc}`; break;
+      case 'PI': f = `C(s) = ${Kc} ${frac(`s + ${fsig(P.PI.z)}`, 's')} = K<sub>p</sub> + ${frac('K<sub>i</sub>', 's')}`; break;
+      case 'PD': f = `C(s) = ${Kc} (s + ${fsig(P.PD.z)}) = K<sub>p</sub> + K<sub>d</sub> s`; break;
+      case 'PID': f = `C(s) = ${Kc} ${frac(factorsHTML(LOOP.ctrlZeros), 's')}`; break;
+    }
+    $('#ctrlFormula').innerHTML = `<span class="ctrl-color">${f}</span>`;
+    const cell = (n, v, on) => `<div><span>${n}</span><b>${on ? fsig(v) : '0'}</b></div>`;
+    $('#gains').innerHTML = cell('K<sub>p</sub>', g.Kp, true) + cell('K<sub>i</sub>', g.Ki, S.ctrl === 'PI' || S.ctrl === 'PID') + cell('K<sub>d</sub>', g.Kd, S.ctrl === 'PD' || S.ctrl === 'PID');
+    const notes = {
+      P: 'Only the gain changes: the closed-loop poles slide along a fixed locus.',
+      PI: 'Adds a pole at s = 0 (the integrator) and a zero at −z<sub>i</sub> = −K<sub>i</sub>/K<sub>p</sub>.',
+      PD: 'Adds a zero at −z<sub>d</sub> = −K<sub>p</sub>/K<sub>d</sub>. Ideal derivative, no filter.',
+      PID: 'Adds a pole at s = 0 and two zeros: K<sub>p</sub> = K<sub>d</sub>(z<sub>1</sub> + z<sub>2</sub>), K<sub>i</sub> = K<sub>d</sub>z<sub>1</sub>z<sub>2</sub>.',
+    };
+    $('#ctrlNote').innerHTML = notes[S.ctrl] + (S.plant.kg !== 1 ? ` With plant gain k<sub>g</sub> = ${fsig(S.plant.kg)}, K<sub>c</sub> = K / k<sub>g</sub>.` : ' Here K<sub>c</sub> = K because the plant gain is 1.');
+  }
+
+  /* ---------- gain ---------- */
+  const kSlider = $('#kSlider'), kNum = $('#kNum');
+  const k2u = (K) => Math.round(((Math.log10(K) + 3) / 8) * 1000);
+  const u2k = (u) => Math.pow(10, -3 + (8 * u) / 1000);
+  function niceK(K) { const p = Math.pow(10, Math.floor(Math.log10(K)) - 2); return Math.round(K / p) * p; }
+  kSlider.addEventListener('input', () => { stopSweep(); setK(niceK(u2k(+kSlider.value)), true); });
+  kSlider.addEventListener('change', () => update('gain'));
+  kNum.addEventListener('change', () => {
+    const v = parseFloat(kNum.value);
+    if (!(v > 0)) { kNum.value = fsigPlain(S.K); return announce('Type a positive gain.'); }
+    stopSweep(); setK(Math.min(KMAX, Math.max(KMIN, v)));
+  });
+  const fsigPlain = (x) => (+x.toPrecision(4)).toString();
+  function setK(K, fast) { S.K = K; update('gain', fast); }
+  function syncK() { kSlider.value = k2u(S.K); if (document.activeElement !== kNum) kNum.value = fsigPlain(S.K); kSlider.setAttribute('aria-valuetext', `K = ${fsig(S.K)}`); }
+
+  let sweepRAF = null, sweepT0 = 0, sweepK0 = 0;
+  const sweepBtn = $('#sweepBtn');
+  sweepBtn.addEventListener('click', () => (S.playing ? stopSweep() : startSweep()));
+  function startSweep() {
+    S.playing = true; sweepBtn.textContent = 'Stop sweep'; sweepBtn.setAttribute('aria-pressed', 'true');
+    sweepK0 = S.K >= 900 ? 0.01 : Math.max(0.01, Math.min(S.K, 0.01));
+    sweepT0 = performance.now();
+    const tick = (now) => {
+      if (!S.playing) return;
+      const dec = ((now - sweepT0) / 1000) * 0.8; // decades per second
+      const K = sweepK0 * Math.pow(10, dec);
+      if (K >= 1000) { setK(1000); stopSweep(); return; }
+      S.K = K; update('gain', true, true);
+      sweepRAF = requestAnimationFrame(tick);
+    };
+    sweepRAF = requestAnimationFrame(tick);
+  }
+  function stopSweep() {
+    if (!S.playing) return;
+    S.playing = false; cancelAnimationFrame(sweepRAF);
+    sweepBtn.textContent = 'Sweep K from 0 to ∞'; sweepBtn.setAttribute('aria-pressed', 'false');
+    update('gain');
+  }
+
+  /* ---------- spec ---------- */
+  function bindSpec(k, idOn, idVal) {
+    const on = $('#' + idOn), val = $('#' + idVal);
+    on.addEventListener('change', () => { S.spec[k].on = on.checked; update('gain'); });
+    val.addEventListener('change', () => {
+      let v = parseFloat(val.value); if (!isFinite(v)) v = S.spec[k].val;
+      v = Math.min(+val.max, Math.max(+val.min, v)); val.value = v; S.spec[k].val = v; update('gain');
+    });
+  }
+  bindSpec('os', 'specOsOn', 'specOs'); bindSpec('ts', 'specTsOn', 'specTs'); bindSpec('ess', 'specEssOn', 'specEss');
+  function syncSpecInputs() {
+    for (const [k, a, b] of [['os', 'specOsOn', 'specOs'], ['ts', 'specTsOn', 'specTs'], ['ess', 'specEssOn', 'specEss']]) { $('#' + a).checked = S.spec[k].on; $('#' + b).value = S.spec[k].val; }
+  }
+  function renderSpecNote() {
+    const p = [];
+    if (S.spec.os.on) p.push(`%OS ≤ ${fsig(S.spec.os.val)} % means ζ ≥ ${fdec(RL.zetaFromOS(S.spec.os.val), 3)}`);
+    if (S.spec.ts.on) p.push(`Ts ≤ ${fsig(S.spec.ts.val)} s means −Re(s) ≥ ${fsig(4 / S.spec.ts.val)}`);
+    $('#specNote').textContent = p.length ? p.join('; ') + ' for the dominant poles.' : 'Tick a limit to draw its region on the s-plane.';
+  }
+
+  /* ---------- display toggles ---------- */
+  for (const [id, k] of [['shRules', 'rules'], ['shArrows', 'arrows'], ['shSpec', 'spec'], ['shGrid', 'grid'], ['shVectors', 'vectors']])
+    $('#' + id).addEventListener('change', (e) => { S.show[k] = e.target.checked; update('draw'); });
+
+  /* ---------- pin ---------- */
+  $('#pinBtn').addEventListener('click', () => {
+    S.pinned = {
+      label: `${S.ctrl}, K = ${fsig(S.K)}${S.ctrl !== 'P' ? ', zeros ' + LOOP.ctrlZeros.map((z) => fcomplex(z, 2)).join(', ') : ''}`,
+      branches: ST.locus.branches.map((b) => b.map((p) => cx(p.re, p.im))), rts: CL.rts.map((r) => cx(r.re, r.im)),
+      ctrlZeros: LOOP.ctrlZeros.map((z) => cx(z.re, z.im)), B: CL.B.slice(), A: CL.A.slice(), TwOwn: CL.Tw,
+    };
+    $('#unpinBtn').disabled = false;
+    announce('Design pinned. Change the controller to compare.');
+    update('gain');
+  });
+  $('#unpinBtn').addEventListener('click', () => { S.pinned = null; $('#unpinBtn').disabled = true; update('gain'); });
+  function renderPin() { $('#pinLabel').textContent = S.pinned ? 'Pinned: ' + S.pinned.label : ''; $('#unpinBtn').disabled = !S.pinned; }
+
+  /* ================= construction rules panel ================= */
+  const RULES = [
+    { key: 'n', title: 'Number of branches, start and end points', stmt: 'One branch per open-loop pole. Every branch starts at a pole (K = 0). m branches end at the finite zeros; the other n − m go to infinity.' },
+    { key: 'seg', title: 'Real-axis segments', stmt: 'A point on the real axis belongs to the locus when the number of real poles and zeros to its right is odd.' },
+    { key: 'asy', title: 'Asymptotes', stmt: 'The n − m branches that go to infinity follow straight lines at angles (2k + 1)·180° / (n − m) that meet at the centroid σa = (Σp − Σz) / (n − m).' },
+    { key: 'brk', title: 'Break-away and break-in points', stmt: 'Where branches leave or join the real axis, dK/ds = 0. With K = −D(s)/N(s) this is D′(s)N(s) − D(s)N′(s) = 0; only roots with real K > 0 count.' },
+    { key: 'jw', title: 'Crossings of the jω axis', stmt: 'Put s = jω into D(s) + K N(s) = 0 and solve the real and imaginary parts for ω and K (the Routh array gives the same K).' },
+    { key: 'dep', title: 'Departure and arrival angles', stmt: 'At a complex pole: θdep = 180° + Σ∠(zeros) − Σ∠(other poles). At a complex zero: θarr = 180° + Σ∠(poles) − Σ∠(other zeros).' },
+    { key: 'stab', title: 'Range of K for stability', stmt: 'The loop is stable for the gains at which every closed-loop pole is in the left half plane. The boundaries are the jω crossings found in rule 5.' },
+  ];
+  function listRoots(rs) { return groupRoots(rs).sort((a, b) => b.r.re - a.r.re).map((g) => (g.pair ? `${fdec(g.r.re, 2)} ± j${fdec(Math.abs(g.r.im), 2)}` : fdec(g.r.re, 2)) + (g.mult > 1 ? ` (×${g.mult})` : '')).join(', '); }
+  function ruleValue(key) {
+    const red = ST.red, n = red.poles.length, m = red.zeros.length;
+    switch (key) {
+      case 'n': return `n = ${n}, m = ${m}: ${n} branches start at ${listRoots(red.poles)}; ${m ? `${m} end at ${listRoots(red.zeros)}` : 'none end at a finite zero'}; ${n - m} go to infinity.`;
+      case 'seg': return ST.segs.length ? ST.segs.map(([a, b]) => (a === -Infinity ? `σ ≤ ${fdec(b, 2)}` : `${fdec(a, 2)} ≤ σ ≤ ${fdec(b, 2)}`)).join(';  ') : 'No part of the real axis.';
+      case 'asy': {
+        if (!ST.asy) return 'n − m = 0: no branch goes to infinity, so there are no asymptotes.';
+        const sp = red.poles.reduce((s, p) => s + p.re, 0), sz = red.zeros.reduce((s, z) => s + z.re, 0);
+        return `n − m = ${ST.asy.q}. Angles ${ST.asy.angles.map((a) => fsig(a) + '°').join(', ')}. σa = (${fdec(sp, 2)} − (${fdec(sz, 2)})) / ${ST.asy.q} = ${fdec(ST.asy.centroid, 3)}.`;
+      }
+      case 'brk': {
+        if (!ST.brk.length) return 'None: no root of D′N − DN′ = 0 has a real, positive K.';
+        return ST.brk.map((b) => {
+          let kind = 'break point';
+          if (Math.abs(b.s.im) < 1e-9 && b.K > 0) {
+            const Kf = (x) => { const v = RL.cdiv(RL.peval(RL.fromRoots(red.poles), cx(x)), RL.peval(RL.fromRoots(red.zeros), cx(x))); return -v.re; };
+            const d = 1e-3 * (1 + Math.abs(b.s.re)), kl = Kf(b.s.re - d), kr = Kf(b.s.re + d);
+            if (kl < b.K && kr < b.K) kind = 'break-away'; else if (kl > b.K && kr > b.K) kind = 'break-in';
+          } else if (b.K === 0) kind = 'multiple pole (branches leave it at K = 0)';
+          return `${kind} at s = ${fcomplex(b.s, 3)} with K = ${fsig(b.K)}`;
+        }).join('; ') + '.';
+      }
+      case 'jw': {
+        if (ST.jw.identicallyZero && !ST.jw.list.length) return 'Part of the locus lies on the jω axis itself: those poles are marginally stable.';
+        if (!ST.jw.list.length) return 'The locus never crosses the jω axis for K > 0.';
+        return ST.jw.list.map((j) => (j.w > 0 ? `s = ±j${fsig(j.w)} at K = ${fsig(j.K)}` : `s = 0 at K = ${fsig(j.K)}`)).join('; ') + (ST.jw.identicallyZero ? '. Beyond that, part of the locus runs along the jω axis.' : '.');
+      }
+      case 'dep': return ST.dep.length ? ST.dep.map((d) => `${d.kind} angle ${fsig(d.angle)}° at ${fcomplex(d.at, 2)} (and ${fsig(-d.angle)}° at its conjugate)`).join('; ') + '.' : 'No simple complex poles or zeros, so this rule does not apply.';
+      case 'stab': return 'Stable for ' + rangeText() + '.';
+    }
+  }
+  function renderRules() {
+    const hasOverlay = { asy: true, brk: true, jw: true, dep: true };
+    $('#rulesFor').innerHTML = `For the current loop L(s) = K ${frac(factorsHTML(LOOP.zeros), factorsHTML(LOOP.poles))}${ST.red.cancelled.length ? `, after cancelling ${ST.red.cancelled.length === 1 ? 'the pole-zero pair' : 'the pole-zero pairs'} at ${listRoots(ST.red.cancelled)}` : ''}:`;
+    $('#rulesList').innerHTML = RULES.map((r) => {
+      const shown = !S.predict || S.revealed.has(r.key);
+      return `<li><h3>${r.title}</h3><p class="stmt">${r.stmt}</p><div class="val">${shown ? `<b>This loop:</b> ${ruleValue(r.key)}` : `<button class="btn" type="button" data-reveal="${r.key}">Reveal${hasOverlay[r.key] ? ' and draw it' : ''}</button> <span class="muted">Work it out first, then check.</span>`}</div></li>`;
+    }).join('');
+    $('#rulesList').querySelectorAll('[data-reveal]').forEach((b) => b.addEventListener('click', () => { S.revealed.add(b.dataset.reveal); update('draw'); renderRules(); }));
+  }
+  $('#predictMode').addEventListener('change', (e) => { S.predict = e.target.checked; S.revealed.clear(); renderRules(); update('draw'); });
+  $('#revealAll').addEventListener('click', () => { RULES.forEach((r) => S.revealed.add(r.key)); renderRules(); update('draw'); });
+
+  /* ================= missions ================= */
+  const off = { on: false, val: 0 };
+  const MISSIONS = [
+    { title: 'Find the edge of stability', los: 'LO1, LO4', model: 'proc3', ctrl: 'P', K: 10, spec: { os: off, ts: off, ess: off },
+      brief: 'The third-order process 1/((s + 1)(s + 2)(s + 3)) is under P control. Raise K until two closed-loop poles sit on the jω axis, and read off the critical gain.',
+      hints: ['Press “Sweep K” and watch which branches head for the right half plane.', 'The red ring marks where the locus crosses the jω axis. You can also use the Routh array of s³ + 6s² + 11s + (6 + K).', 'The s¹ row of the Routh array vanishes when 6 · 11 = 6 + K.'],
+      checks: () => [{ label: 'Third-order process, P control', ok: S.modelId === 'proc3' && S.ctrl === 'P' }, { label: 'K within 3 % of the critical gain', ok: Math.abs(S.K - 60) / 60 < 0.03 }],
+      debrief: 'K_crit = 60, and the poles cross the axis at ω = √11 ≈ 3.32 rad/s. The loop is stable for 0 < K < 60 and unstable above. At K = 60 the step response oscillates at 3.32 rad/s without decaying.' },
+    { title: 'Use the angle condition to hit ζ = 0.5', los: 'LO2, LO3', model: 'servo3', ctrl: 'P', K: 1, spec: { os: { on: true, val: 16.3 }, ts: off, ess: off },
+      brief: 'For the servo 1/(s(s + 1)(s + 5)), find the gain that gives the dominant poles ζ = 0.5. The green line is ζ = 0.5 (16.3 % overshoot).',
+      hints: ['Click a point on the green ζ line. The test-point panel adds up the angles from every pole.', 'Slide the test point along the line (arrow keys work) until ∠L reaches ±180°. That point is on the locus.', 'Press “Set K here”: the magnitude condition K = Π|s − p| gives the gain.'],
+      checks: () => [{ label: 'Servo with amplifier lag, P control', ok: S.modelId === 'servo3' && S.ctrl === 'P' }, { label: 'Dominant poles with 0.48 ≤ ζ ≤ 0.52', ok: !!(CL.est && CL.est.complex && CL.est.zeta >= 0.48 && CL.est.zeta <= 0.52) }],
+      debrief: 'The locus meets the ζ = 0.5 line at s ≈ −0.42 ± j0.72 with K ≈ 3.59. The measured overshoot (about 16 %) matches the second-order estimate because the third pole, near −5.2, is far to the left. But Ts is almost 10 s: with P control this loop cannot be both well damped and fast.' },
+    { title: 'Make it faster with PD', los: 'LO3, LO5', model: 'motorpos', ctrl: 'P', K: 4, spec: { os: { on: true, val: 10 }, ts: { on: true, val: 2 }, ess: off },
+      brief: 'The DC-motor position loop must reach %OS ≤ 10 % and Ts ≤ 2 s. Try P first and see why it fails, then switch to PD and place its zero.',
+      hints: ['With P, the complex poles move along Re(s) = −1, so Ts ≈ 4 s whatever K you pick.', 'A PD zero to the left of −2 bends the locus into a circle around the zero, further to the left.', 'Try a zero near −3, then raise K until the poles are inside the green region. Check the simulated overshoot: the zero adds some.'],
+      checks: (c) => [{ label: 'Use PD control', ok: S.modelId === 'motorpos' && S.ctrl === 'PD' }, ...c],
+      debrief: 'The PD zero pulls both branches to the left, so the closed-loop poles can have a large negative real part and Ts drops. The closed-loop zero at −z_d adds overshoot beyond the second-order estimate, which is why the spec is checked on the simulated response.' },
+    { title: 'Remove the steady-state error with PI', los: 'LO3, LO5', model: 'tworeal', ctrl: 'P', K: 4, spec: { os: { on: true, val: 10 }, ts: { on: true, val: 4 }, ess: { on: true, val: 0.5 } },
+      brief: 'The speed loop 1/((s + 1)(s + 4)) must follow a step with |ess| ≤ 0.5 %, %OS ≤ 10 % and Ts ≤ 4 s. Show that P cannot do it, then design a PI controller.',
+      hints: ['With P, ess = 1/(1 + K/4). Getting it below 0.5 % needs K ≈ 800, which makes the response very oscillatory.', 'PI adds a pole at the origin: the loop becomes type 1 and the step error is zero for every stabilising K.', 'Put the PI zero on or near the slow plant pole at −1. Then the loop behaves like K/(s(s + 4)); tune K for ζ ≈ 0.6.'],
+      checks: (c) => [{ label: 'Use PI control', ok: S.modelId === 'tworeal' && S.ctrl === 'PI' }, ...c],
+      debrief: 'The integrator removes the step error. With z_i = 1 the zero cancels the plant pole at −1, and K ≈ 11 gives ζ ≈ 0.6. Move the zero away from −1 and you will see a slow closed-loop pole near the zero and a long tail in the response.' },
+    { title: 'Stabilise the satellite', los: 'LO4, LO5', model: 'satellite', ctrl: 'P', K: 1, spec: { os: { on: true, val: 15 }, ts: { on: true, val: 3 }, ess: off },
+      brief: 'Under P control the double integrator 1/s² only oscillates. Make the loop stable with %OS ≤ 15 % and Ts ≤ 3 s.',
+      hints: ['With P, both branches stay on the jω axis: marginal stability for every K.', 'Try PI: a third pole at the origin makes things worse. Watch where the branches go.', 'A PD zero gives the locus a circle around it. Place the zero near −1 and raise K.'],
+      checks: (c) => [{ label: 'Use PD control', ok: S.modelId === 'satellite' && S.ctrl === 'PD' }, ...c],
+      debrief: 'The derivative term adds phase lead (the zero), which bends both branches into the left half plane. With z_d = 1 and K = 4 the closed-loop poles form a double pole at −2; the zero at −1 still adds about 13.5 % overshoot.' },
+    { title: 'Full PID design', los: 'LO5', model: 'proc3', ctrl: 'P', K: 10, spec: { os: { on: true, val: 10 }, ts: { on: true, val: 3 }, ess: { on: true, val: 0.5 } },
+      brief: 'Give the third-order process zero steady-state error, %OS ≤ 10 % and Ts ≤ 3 s with a PID controller.',
+      hints: ['PI alone removes the error but slows the loop down; PD alone speeds it up but leaves an error.', 'PID adds a pole at the origin and two zeros. Put the zeros on or near the two slowest plant poles.', 'With zeros at −1 and −2, the loop acts like K/(s(s + 3)). Choose K for ζ ≈ 0.6.'],
+      checks: (c) => [{ label: 'Use PID control', ok: S.modelId === 'proc3' && S.ctrl === 'PID' }, ...c],
+      debrief: 'The two PID zeros cancel (or nearly cancel) the slow plant poles, the integrator removes the error, and the remaining pole at −3 sets the speed. The parallel-form gains follow from Kp = Kd(z₁ + z₂) and Ki = Kd·z₁z₂.' },
+  ];
+  function renderMissionList() {
+    $('#missionList').innerHTML = MISSIONS.map((m, i) => `<li class="${S.missionDone.has(i) ? 'done' : ''}"><h3>${m.title}</h3><div class="lo">${m.los}</div><p>${m.brief}</p><button class="btn${S.mission === i ? ' primary' : ''}" type="button" data-mission="${i}">${S.mission === i ? 'In progress' : S.missionDone.has(i) ? 'Do it again' : 'Start mission'}</button></li>`).join('');
+    $('#missionList').querySelectorAll('[data-mission]').forEach((b) => b.addEventListener('click', () => startMission(+b.dataset.mission)));
+  }
+  function startMission(i) {
+    const m = MISSIONS[i];
+    S.mission = i; S.hintsShown = 0;
+    S.spec = JSON.parse(JSON.stringify({ os: m.spec.os, ts: m.spec.ts, ess: m.spec.ess }));
+    for (const k of ['os', 'ts', 'ess']) if (!S.spec[k].on) S.spec[k].val = { os: 10, ts: 4, ess: 2 }[k];
+    syncSpecInputs();
+    S.ctrl = m.ctrl; $('#ct-' + m.ctrl).checked = true;
+    loadModel(m.model, { K: m.K });
+    renderMissionList();
+    $('#missionBar').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    announce(`Mission ${i + 1} started: ${m.title}`);
+  }
+  function missionChecks(m) {
+    const specChecks = LAB.checkSpec(CL, m.spec);
+    return m.checks(specChecks);
+  }
+  function renderMission() {
+    const bar = $('#missionBar');
+    if (S.mission == null) { bar.hidden = true; return; }
+    const m = MISSIONS[S.mission], ch = missionChecks(m), all = ch.every((c) => c.ok);
+    if (all && !S.missionDone.has(S.mission)) { S.missionDone.add(S.mission); announce(`Mission ${S.mission + 1} complete.`); renderMissionList(); }
+    bar.hidden = false;
+    bar.innerHTML = `<div class="mh"><h2>Mission ${S.mission + 1}: ${m.title}</h2><span class="lo">${m.los}</span>
+      <button class="btn" type="button" id="mHint" ${S.hintsShown >= m.hints.length ? 'disabled' : ''}>${S.hintsShown ? 'Next hint' : 'Show a hint'}</button>
+      <button class="btn quiet" type="button" id="mLeave">Leave mission</button></div>
+      <p>${m.brief}</p>
+      <ul class="checklist">${ch.map((c) => `<li class="${c.ok ? 'done' : ''}">${c.label}<span class="sr-only">${c.ok ? ': done' : ': not yet'}</span></li>`).join('')}</ul>
+      ${m.hints.slice(0, S.hintsShown).map((h, i) => `<p class="hint"><b>Hint ${i + 1}.</b> ${h}</p>`).join('')}
+      ${all ? `<p class="debrief"><b>Mission complete.</b> ${m.debrief}</p>` : ''}`;
+    $('#mHint').onclick = () => { S.hintsShown++; renderMission(); };
+    $('#mLeave').onclick = () => { S.mission = null; renderMission(); renderMissionList(); };
+  }
+
+  /* ================= self-check ================= */
+  const QUIZ = [
+    { lo: 'LO1', q: 'For L(s) = K(s + 3) / (s(s + 1)(s + 2)(s + 4)), how many branches go to infinity as K → ∞?', o: ['1', '3', '4', '5'], a: 1, e: 'There are n = 4 poles and m = 1 zero. One branch ends at the zero; n − m = 3 go to infinity along asymptotes.' },
+    { lo: 'LO1', q: 'As K → 0, where are the closed-loop poles?', o: ['At the open-loop zeros', 'At the open-loop poles', 'At the origin', 'On the jω axis'], a: 1, e: 'With K = 0 the characteristic equation D(s) + K N(s) = 0 becomes D(s) = 0, whose roots are the open-loop poles.' },
+    { lo: 'LO2', q: 'For L(s) = K / (s(s + 1)(s + 5)), where do the asymptotes meet the real axis, and at which angles?', o: ['σa = −2; ±60° and 180°', 'σa = −3; ±90°', 'σa = −2; ±45° and ±135°', 'σa = +2; ±60° and 180°'], a: 0, e: 'n − m = 3, so the angles are 60°, 180° and 300° (= −60°). σa = (0 − 1 − 5) / 3 = −2. Load “Servo with amplifier lag” to see it.' },
+    { lo: 'LO2', q: 'Which parts of the real axis belong to the locus of K / (s(s + 1)(s + 5))?', o: ['−1 ≤ σ ≤ 0 and σ ≤ −5', '−5 ≤ σ ≤ −1', 'The whole negative real axis', '−5 ≤ σ ≤ 0'], a: 0, e: 'Count real poles to the right: between 0 and −1 there is one (odd: on the locus), between −1 and −5 there are two (even: not), left of −5 there are three (odd: on the locus).' },
+    { lo: 'LO2', q: 'At a test point, the zero angles minus the pole angles add up to −120°. Is the point on the locus for some K > 0?', o: ['Yes, if K is large enough', 'No: the sum must be an odd multiple of 180°', 'Yes: the magnitude condition decides', 'Only if |L(s)| = 1 there'], a: 1, e: 'The angle condition alone decides whether a point is on the locus. The magnitude condition then gives the K that puts a pole there.' },
+    { lo: 'LO3', q: 'The dominant closed-loop poles are at −2 ± j3.46. What step response do you expect?', o: ['%OS ≈ 16 %, Ts ≈ 2 s', '%OS ≈ 5 %, Ts ≈ 1 s', '%OS ≈ 16 %, Ts ≈ 4 s', 'No overshoot, Ts ≈ 2 s'], a: 0, e: 'ωn = |s| = 4 and ζ = 2/4 = 0.5, so %OS = 100·e^(−0.5π/√0.75) ≈ 16.3 % and Ts ≈ 4/(ζωn) = 4/2 = 2 s.' },
+    { lo: 'LO3', q: 'To shorten the settling time without changing the overshoot, the dominant poles should move…', o: ['along their constant-ζ line, away from the origin', 'straight up, increasing ω only', 'toward the jω axis', 'along a circle of constant ωn toward the real axis'], a: 0, e: 'Overshoot depends only on ζ (the angle of the pole). Moving out along that ray raises ωn, and Ts ≈ 4/(ζωn) falls.' },
+    { lo: 'LO4', q: 'For G(s) = 1 / ((s + 1)(s + 2)(s + 3)) under P control, the closed loop is stable for…', o: ['0 < K < 60', '0 < K < 6', 'every K > 0', 'K > 60'], a: 0, e: 'The characteristic equation is s³ + 6s² + 11s + 6 + K = 0. Routh needs 6·11 > 6 + K, so K < 60. Mission 1 shows it on the locus.' },
+    { lo: 'LO4', q: 'For 1/s² under P control the closed-loop poles are at s = ±j√K. The loop is…', o: ['stable for small K', 'marginally stable for every K > 0', 'unstable only for large K', 'stable for every K > 0'], a: 1, e: 'Both branches lie on the jω axis, so the response oscillates forever for any K. You need a zero (PD) to pull them into the left half plane.' },
+    { lo: 'LO5', q: 'Adding a PD zero to the left of the plant poles generally…', o: ['pulls the locus left, allowing faster and better-damped poles', 'adds a pole at the origin', 'removes the step error of a type-0 plant', 'pushes the locus toward the jω axis'], a: 0, e: 'A zero attracts branches and reduces n − m, which tilts the asymptotes away from the right half plane. Compare P and PD on the DC-motor plant.' },
+    { lo: 'LO5', q: 'Why is a PI zero usually placed close to the origin, or on a slow plant pole?', o: ['To remove the step error while barely changing the dominant part of the locus', 'To make the loop faster than with P control', 'To add phase lead', 'To cancel the integrator'], a: 0, e: 'The pole at 0 and a nearby zero almost cancel as seen from the dominant poles, so the transient stays close to the P design while the integrator removes the error. The price is a slow closed-loop pole near the zero.' },
+    { lo: 'LO5', q: 'Which controllers add an open-loop pole at s = 0?', o: ['P and PD', 'PI and PID', 'PD and PID', 'Only PID'], a: 1, e: 'The integral term K_i/s is a pole at the origin. P and PD have no integral term.' },
+  ];
+  const quizState = QUIZ.map(() => null);
+  function renderQuiz() {
+    $('#quiz').innerHTML = QUIZ.map((q, i) => `<fieldset class="q" id="q${i}"><legend><span class="lo">${q.lo}</span>${q.q}</legend>
+      ${q.o.map((o, j) => `<label><input type="radio" name="qq${i}" value="${j}"> <span>${o}</span></label>`).join('')}
+      <div class="btn-row"><button class="btn" type="button" data-q="${i}">Check answer</button></div><p class="fb" id="fb${i}" aria-live="polite"></p></fieldset>`).join('');
+    $('#quiz').querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => {
+      const i = +b.dataset.q, sel = document.querySelector(`input[name=qq${i}]:checked`), fb = $('#fb' + i);
+      if (!sel) { fb.innerHTML = '<span class="muted">Pick an answer first.</span>'; return; }
+      const ok = +sel.value === QUIZ[i].a;
+      if (quizState[i] !== true) quizState[i] = ok;
+      fb.innerHTML = `${ok ? '<span class="ok">✓ Correct.</span>' : `<span class="no">✕ Not quite.</span> The answer is “${QUIZ[i].o[QUIZ[i].a]}”.`} ${QUIZ[i].e}`;
+      renderQuizSummary();
+    }));
+    renderQuizSummary();
+  }
+  function renderQuizSummary() {
+    const los = ['LO1', 'LO2', 'LO3', 'LO4', 'LO5'];
+    $('#quizSummary').innerHTML = los.map((lo) => {
+      const idx = QUIZ.map((q, i) => (q.lo === lo ? i : -1)).filter((i) => i >= 0);
+      const right = idx.filter((i) => quizState[i] === true).length;
+      return `<span><b>${lo}</b> ${right} / ${idx.length}</span>`;
+    }).join('') + '<span class="muted">A question counts as correct once you answer it right.</span>';
+  }
+
+  /* ================= tabs ================= */
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  function selectTab(t) {
+    tabs.forEach((x) => { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $('#' + x.getAttribute('aria-controls')).hidden = !on; });
+    t.focus();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => selectTab(t));
+    t.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') selectTab(tabs[(i + 1) % tabs.length]);
+      else if (e.key === 'ArrowLeft') selectTab(tabs[(i - 1 + tabs.length) % tabs.length]);
+      else if (e.key === 'Home') selectTab(tabs[0]);
+      else if (e.key === 'End') selectTab(tabs[tabs.length - 1]);
+      else return;
+      e.preventDefault();
+    });
+  });
+
+  /* ================= update loop ================= */
+  let pending = null, pendingFast = false, raf = null;
+  const RANK = { draw: 0, test: 1, gain: 2, struct: 3, 'struct-fit': 4 };
+  function update(level, fast = false) {
+    if (!pending || RANK[level] > RANK[pending]) pending = level;
+    pendingFast = fast;
+    if (!raf) raf = requestAnimationFrame(flush);
+  }
+  function scheduleDraw() { update('draw'); }
+  function flush() {
+    raf = null;
+    const level = pending, fast = pendingFast; pending = null;
+    try {
+      if (level === 'struct' || level === 'struct-fit') { computeStructure(level === 'struct-fit'); computeCL(fast); }
+      else if (level === 'gain') computeCL(fast);
+      syncK();
+      drawSplane();
+      drawStep(); renderReadout(); renderTitleBlock(); renderLegend();
+      if (level === 'struct' || level === 'struct-fit') { renderPlantInfo(); if (!fast) renderRules(); }
+      renderControllerInfo(); renderSpecNote(); renderMission(); renderPin();
+      if (level === 'draw' || level === 'test') renderRules();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  /* ================= reset & init ================= */
+  function resetLab() {
+    stopSweep();
+    S.mission = null; S.ctrl = 'P'; $('#ct-P').checked = true;
+    S.spec = { os: { on: true, val: 10 }, ts: { on: true, val: 4 }, ess: { on: false, val: 2 } };
+    S.show = { rules: true, arrows: true, spec: true, grid: false, vectors: true };
+    for (const [id, k] of [['shRules', 'rules'], ['shArrows', 'arrows'], ['shSpec', 'spec'], ['shGrid', 'grid'], ['shVectors', 'vectors']]) $('#' + id).checked = S.show[k];
+    S.predict = false; $('#predictMode').checked = false;
+    syncSpecInputs();
+    loadModel('servo3');
+    renderMissionList();
+  }
+  $('#resetLab').addEventListener('click', () => { resetLab(); announce('Lab reset.'); });
+
+  readColors();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); update('draw'); });
+  new MutationObserver(() => { readColors(); update('draw'); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new ResizeObserver(() => update('draw')).observe($('#work'));
+  renderQuiz();
+  resetLab();
+  window.__lab = { S, get CL() { return CL; }, get ST() { return ST; }, startMission, setController, loadModel, setK, MISSIONS };
+})();
+
+</script>
+<script src="../assets/labs.js"></script>
+<script src="../assets/lab-nav.js"></script>
+</body>
+</html>
