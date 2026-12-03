@@ -58,17 +58,18 @@ code{font-size:.9em}
  <div class="note">With a perfect model, the feedback signal <b style="color:var(--fb)">y<sub>f</sub></b> equals the delay-free prediction until a disturbance or mismatch appears. The controller sees a loop without dead time.</div></div>
  <div class="card"><h2>Performance</h2><div id="met"></div></div>
  <div class="card note"><b>Structure.</b> Controller C(s) = (K<sub>p</sub> + K<sub>i</sub>/s + K<sub>d</sub>s) · 1/(T<sub>f</sub>s+1), a parallel PID with the low-pass filter in series with the whole controller. Conventional loop: e = r − y. Smith loop: e = r − (y + ŷ<sub>no delay</sub> − ŷ<sub>delayed</sub>), where the model G<sub>m</sub> uses the nominal parameters. Load disturbance enters at the plant input; output disturbance is added to the measured output. Derivative acts on the error, so a setpoint step produces a derivative kick that the filter softens. Hover over any plot to read values.<br><br>
- <b>Try this.</b> (1) Tune for Smith, then switch off “Smith” to see the conventional loop oscillate. (2) Set dead time mismatch to ±30%. (3) Choose “Integrator + dead time”, apply a load disturbance and watch the classic predictor leave a permanent offset; then compare the Watanabe–Ito and Filtered configurations, and read their block diagrams at the bottom of the page.</div>
+ <b>Try this.</b> (1) Tune for Smith, then switch off “Smith” to see the conventional loop oscillate. (2) Set dead time mismatch to ±30%. (3) Choose “Integrator + dead time”, apply a load disturbance and watch the classic predictor leave a permanent offset; then compare the Watanabe–Ito and Filtered configurations, and read their block diagrams at the bottom of the page. (4) Press “Optimal PID and Smith predictor”: each structure now gets the tuning that suits it (conservative PID, aggressive Smith), which is the fair comparison. Compare the rise times, then add a dead time mismatch and see how much robustness the faster Smith tuning gives up.</div>
 </div></div>
 <script>
 const $=id=>document.getElementById(id);
-const S={type:'fo',K:1,T1:5,T2:2,L:4,dK:0,dT1:0,dT2:0,dL:0,Kp:1.5,Ki:0.3,Kd:0,Tf:0.1,scen:'all',r:1,dl:0.3,dout:0.3,Tsim:300,tr:10,td:100,to:200,cfg:'cl',kd:0.1,kdAuto:true,beta:3,diag:'cl',show:{pid:true,cl:true,wi:true,fsp:true}};
+const S={type:'fo',K:1,T1:5,T2:2,L:4,dK:0,dT1:0,dT2:0,dL:0,Kp:1.5,Ki:0.3,Kd:0,Tf:0.1,dual:false,sKp:1.5,sKi:0.3,sKd:0,sTf:0.1,scen:'all',r:1,dl:0.3,dout:0.3,Tsim:300,tr:10,td:100,to:200,cfg:'cl',kd:0.1,kdAuto:true,beta:3,diag:'cl',show:{pid:true,cl:true,wi:true,fsp:true}};
 const NAMES={pid:'Conventional PID',cl:'Classic SP',wi:'Watanabe–Ito',fsp:'Filtered SP'},CV={pid:'--pid',cl:'--sp',wi:'--pred',fsp:'--fb'};
 const ctl={};
 const defs={
  plant:[['K','Gain K',.2,5,.1,''],['T1','Time constant T₁',.5,20,.1,' s'],['T2','Time constant T₂',.5,10,.1,' s'],['L','Dead time L',0,15,.1,' s']],
  mis:[['dK','Gain error',-60,100,5,'%'],['dT1','T₁ error',-60,100,5,'%'],['dT2','T₂ error',-60,100,5,'%'],['dL','Dead time error',-60,100,5,'%']],
  pid:[['Kp','Proportional Kp',0,8,.05,''],['Ki','Integral Ki',0,4,.01,''],['Kd','Derivative Kd',0,10,.05,''],['Tf','Filter Tf',.01,5,.01,' s']],
+ spid:[['sKp','Proportional Kp',0,8,.05,''],['sKi','Integral Ki',0,4,.01,''],['sKd','Derivative Kd',0,10,.05,''],['sTf','Filter Tf',.01,5,.01,' s']],
  cf:[['beta','Robustness filter β',.5,15,.1,' s'],['kd','Disturbance gain kd',0,3,.01,'']],
  sc:[['r','Setpoint step',.1,2,.1,''],['dl','Load disturbance (plant input)',0,1,.05,''],['dout','Output disturbance',0,1,.05,''],['tr','Setpoint step time',0,500,5,' s'],['td','Load disturbance time',0,500,5,' s'],['to','Output disturbance time',0,500,5,' s'],['Tsim','Simulation length',20,600,10,' s']]};
 function slider(d){const [k,lab,mn,mx,st,u]=d;const row=document.createElement('div');row.className='row';
@@ -84,7 +85,12 @@ const typeSel=document.createElement('select');typeSel.innerHTML='<option value=
 typeSel.onchange=()=>{S.type=typeSel.value;sync();run()};typeSel.setAttribute('aria-label','Plant type');
 side.append(group('Nominal plant model',defs.plant,typeSel));
 const mis=group('Plant–model mismatch (real plant = nominal × (1 + error))',defs.mis,btns([['Perfect',()=>S.dK=S.dT1=S.dT2=S.dL=0],['Delay +30%',()=>{S.dK=S.dT1=S.dT2=0;S.dL=30}],['Delay −30%',()=>{S.dK=S.dT1=S.dT2=0;S.dL=-30}],['Gain +50%',()=>{S.dT1=S.dT2=S.dL=0;S.dK=50}]]));side.append(mis);
-side.append(group('PID controller (parallel form + series filter)',defs.pid,btns([['Tune conservative (PID)',()=>tune(false)],['Tune aggressive (Smith)',()=>tune(true)]])));
+const pidG=group('PID controller (parallel form + series filter)',defs.pid,btns([['Tune conservative (PID)',()=>tune(false)],['Tune aggressive (Smith)',()=>tune(true)],['Optimal PID and Smith predictor',tuneBoth]]));
+const dualL=document.createElement('label');dualL.className='chk';dualL.innerHTML='<input type="checkbox" id="dual"> separate parameters for the Smith predictor';pidG.insertBefore(dualL,ctl.Kp.row);
+const hP=document.createElement('div');hP.className='note pidc';hP.innerHTML='<b>Conventional PID loop</b>';pidG.insertBefore(hP,ctl.Kp.row);
+const hS=document.createElement('div');hS.className='note spc';hS.style.marginTop='10px';hS.innerHTML='<b>Smith predictor controller</b> (Classic, Watanabe–Ito, Filtered)';pidG.append(hS);defs.spid.forEach(x=>pidG.append(slider(x)));
+side.append(pidG);
+$('dual').onchange=e=>{S.dual=e.target.checked;if(S.dual){S.sKp=S.Kp;S.sKi=S.Ki;S.sKd=S.Kd;S.sTf=S.Tf}sync();run()};
 const cfgSel=document.createElement('select');cfgSel.innerHTML='<option value="cl">Classic Smith predictor</option><option value="wi">Watanabe–Ito (disturbance-gain feedback)</option><option value="fsp">Filtered Smith predictor (Normey-Rico)</option>';cfgSel.setAttribute('aria-label','Smith predictor configuration');cfgSel.onchange=()=>{S.cfg=S.diag=cfgSel.value;sync();run()};
 const cfgG=group('Smith predictor configuration (for integrating plants)',defs.cf,cfgSel);const ka=document.createElement('label');ka.className='chk';ka.innerHTML='<input type="checkbox" id="ka" checked> auto: kd = Ki · L';cfgG.append(ka);side.append(cfgG);$('ka').onchange=e=>{S.kdAuto=e.target.checked;sync();run()};
 const scSel=document.createElement('select');scSel.innerHTML='<option value="all">All three in sequence</option><option value="sp">Setpoint tracking only</option><option value="ld">Load disturbance only</option><option value="od">Output disturbance only</option>';
@@ -95,12 +101,18 @@ vis.innerHTML=Object.keys(NAMES).map(k=>`<label><input type='checkbox' data-k='$
 function sync(){typeSel.value=S.type;Object.values(ctl).forEach(c=>c.upd());
  const so=S.type==='so',it=S.type==='int';
  ctl.T1.row.hidden=it;ctl.T2.row.hidden=!so;ctl.dT1.row.hidden=it;ctl.dT2.row.hidden=!so;ctl.Kd.row.hidden=false;
- ctl.beta.row.hidden=S.cfg!=='fsp';ctl.kd.row.hidden=S.cfg!=='wi';$('ka').parentNode.hidden=S.cfg!=='wi';$('s_kd').disabled=S.kdAuto;$('ka').checked=S.kdAuto;cfgSel.value=S.cfg;renderDiag()}
+ ctl.beta.row.hidden=S.cfg!=='fsp';ctl.kd.row.hidden=S.cfg!=='wi';$('ka').parentNode.hidden=S.cfg!=='wi';$('s_kd').disabled=S.kdAuto;$('ka').checked=S.kdAuto;cfgSel.value=S.cfg;
+ $('dual').checked=S.dual;hP.hidden=hS.hidden=!S.dual;['sKp','sKi','sKd','sTf'].forEach(k=>ctl[k].row.hidden=!S.dual);renderDiag()}
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-function tune(smith){const {K,T1,L,type}=S;const T2=type==='so'?S.T2:0;let kp,ti;
+function gains(smith){const {K,T1,L,type}=S;const T2=type==='so'?S.T2:0;let kp,ti;
  if(type==='int'){const tc=smith?Math.max(L,1):L;kp=smith?1/(K*tc):1/(K*(tc+L));ti=4*(tc+L)}
  else if(smith){kp=2/K;ti=T1}else{const tc=L;kp=T1/(K*(tc+L));ti=Math.min(T1,4*(tc+L))}
- S.Kp=clamp(kp,0,8);S.Ki=clamp(S.Kp/ti,0,4);S.Kd=clamp(S.Kp*T2,0,10);S.Tf=smith?0.2:0.1}
+ const Kp=clamp(kp,0,8);return{Kp,Ki:clamp(Kp/ti,0,4),Kd:clamp(Kp*T2,0,10),Tf:smith?0.2:0.1}}
+// One shared parameter set for all loops (original behaviour)
+function tune(smith){Object.assign(S,gains(smith));S.dual=false}
+// Each structure gets the tuning that suits it: conservative for the PID loop, aggressive for the Smith predictor
+function tuneBoth(){Object.assign(S,gains(false));const g=gains(true);S.sKp=g.Kp;S.sKi=g.Ki;S.sKd=g.Kd;S.sTf=g.Tf;S.dual=true}
+const gainsFor=mode=>S.dual&&mode!=='pid'?{Kp:S.sKp,Ki:S.sKi,Kd:S.sKd,Tf:S.sTf}:{Kp:S.Kp,Ki:S.Ki,Kd:S.Kd,Tf:S.Tf};
 function evs(){const E={all:{r:S.tr,d:S.td,o:S.to},sp:{r:S.tr},ld:{d:S.td},od:{o:S.to}}[S.scen];Object.keys(E).forEach(k=>{if(E[k]>=S.Tsim)delete E[k]});return E}
 function sim(mode){
  const E=evs(),mod={K:S.K,T1:S.T1,T2:S.type==='so'?S.T2:0,L:S.L,int:S.type==='int'};
@@ -110,7 +122,7 @@ function sim(mode){
  const mk=P=>{const nd=Math.round(P.L/dt);return{P,x1:0,x2:0,nd,b:new Float64Array(nd+1),i:0,o:0,yd:0}};
  const step=(m,u)=>{const P=m.P;if(P.int){m.x1+=dt*P.K*u;m.o=m.x1}else{const x1=m.x1;m.x1+=dt*(P.K*u-x1)/P.T1;if(P.T2>0){m.x2+=dt*(x1-m.x2)/P.T2;m.o=m.x2}else m.o=m.x1}
   m.b[m.i]=m.o;m.i=(m.i+1)%(m.nd+1);m.yd=m.b[m.i]};
- const P=mk(pl),M=mk(mod);const Tfe=Math.max(S.Tf,2*dt);
+ const P=mk(pl),M=mk(mod);const G=gainsFor(mode);const Tfe=Math.max(G.Tf,2*dt);
  const keys=Object.entries(E).sort((a,b)=>a[1]-b[1]);const W=keys.map(([k,t],j)=>({k,t,e:j+1<keys.length?keys[j+1][1]:S.Tsim,pk:0}));
  const len=Math.floor(n/st)+1,o={t:new Float32Array(len),y:new Float32Array(len).fill(NaN),r:new Float32Array(len),u:new Float32Array(len).fill(NaN),yf:new Float32Array(len).fill(NaN),ym:new Float32Array(len).fill(NaN),eps:new Float32Array(len).fill(NaN),iae:0,div:false,W,dt:st*dt};
  let I=0,uf=0,ep=0,z1=0,z2=0;const gam=mod.L+2*S.beta;
@@ -120,8 +132,8 @@ function sim(mode){
   if(mode==='fsp'){z1+=dt*(eps-z1)/S.beta;let fr=z1;if(mod.int){z2+=dt*(z1-z2)/S.beta;fr=z2+gam*(z1-z2)/S.beta}yf=M.o+fr}
   else if(mode!=='pid')yf=y+M.o-M.yd;
   const e=r-yf;
-  I+=S.Ki*e*dt;const D=k?S.Kd*(e-ep)/dt:0;ep=e;
-  uf+=dt/Tfe*(S.Kp*e+I+D-uf);const ut=mode==='wi'?uf-S.kd*eps:uf;
+  I+=G.Ki*e*dt;const D=k?G.Kd*(e-ep)/dt:0;ep=e;
+  uf+=dt/Tfe*(G.Kp*e+I+D-uf);const ut=mode==='wi'?uf-S.kd*eps:uf;
   if(!isFinite(y)||Math.abs(y)>1e4){o.div=true;break}
   o.iae+=Math.abs(r-y)*dt;
   for(const w of W)if(t>=w.t&&t<w.e){const v=w.k==='r'?y-r:Math.abs(y-r);if(v>w.pk)w.pk=v}
@@ -130,7 +142,7 @@ function sim(mode){
  o.umax=Math.max(0,...Array.from(o.u).filter(isFinite).map(Math.abs));return o}
 let R=null,hoverT=null,pend=false;
 function run(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;
- if(S.kdAuto){S.kd=clamp(S.Ki*S.L,0,3);ctl.kd.upd()}R={};Object.keys(NAMES).forEach(k=>R[k]=sim(k));draw();metrics()})}
+ if(S.kdAuto){S.kd=clamp(gainsFor('wi').Ki*S.L,0,3);ctl.kd.upd()}R={};Object.keys(NAMES).forEach(k=>R[k]=sim(k));draw();metrics()})}
 const cs=()=>getComputedStyle(document.documentElement);
 function nice(x){const e=Math.pow(10,Math.floor(Math.log10(x))),f=x/e;return(f<1.5?1:f<3?2:f<7?5:10)*e}
 function plot(cv,series,evl){
