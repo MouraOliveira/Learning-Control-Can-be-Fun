@@ -62,6 +62,13 @@ svg{width:100%;height:auto;display:block;touch-action:pan-y}
  <div class="card"><h2>Which ζ minimizes each index?</h2>
   <svg id="sw" viewBox="0 0 800 230" role="img" aria-label="Normalized integral indices versus damping ratio"></svg>
   <p class="note">Each index is divided by its own minimum (ωn scales every curve equally, so the shape does not depend on it). Curves are clipped at 3×. The dashed line marks your current ζ.</p></div>
+ <div class="card"><h2>Development time log</h2>
+  <table><tr><th>Prompt</th><th>Request</th><th>Development time</th></tr>
+  <tr><td>1</td><td>Build the lab</td><td>not measured</td></tr>
+  <tr><td>2</td><td>Add the time log</td><td>under 1 min</td></tr>
+  <tr><td>3</td><td>Check time resolution of peak and settling times, then fix it</td><td>under 1 min (09:45:29 to 09:45:53 on 18 Dec)</td></tr>
+  <tr><td><b>Total</b></td><td></td><td><b>about 1 min recorded</b></td></tr></table>
+  <p class="note">Timing started at 16:17 (Lisbon) on 15 Dec 2026, after the first prompt had been answered, so prompt 1 has no figure. Only development work counts, not the time spent reading or testing. Each later prompt will be added here.</p></div>
 </div></div></div>
 <script>
 const $=i=>document.getElementById(i),W=800,L=54,R=14,S={z:.3,w:2,tol:.02,mode:'tr',cur:null};
@@ -84,18 +91,19 @@ const SW=(()=>{const zs=[],o={iae:[],ise:[],itae:[],itse:[]};for(let z=.1;z<=1.6
 function render(){
  const{z,w,tol,mode}=S,sg=z<1?z*w:w*(z-Math.sqrt(Math.max(0,z*z-1))),Th=Math.min(120,Math.max(7/sg,3/w)),N=1000,{t,y}=resp(z,w,Th,N);
  const e=y.map(v=>1-v),G={},C={};for(const k in F){G[k]=t.map((x,i)=>F[k](x,e[i]));C[k]=cum(t,G[k])}
- let pk=0;for(let i=0;i<=N;i++)if(y[i]>y[pk])pk=i;const mp=Math.max(0,y[pk]-1),os=mp>5e-4;
- let k2=-1;for(let i=0;i<=N;i++)if(Math.abs(1-y[i])>tol)k2=i;const Ts=k2<0?0:k2>=N?null:t[k2+1];
- const pks=[];for(let i=1;i<N;i++)if(y[i]>y[i-1]&&y[i]>=y[i+1]&&y[i]>1)pks.push(i);
+ const par=i=>{if(i<1||i>=N)return[t[i],y[i]];const a=y[i-1],b=y[i],c=y[i+1],q=a-2*b+c;if(q>=0)return[t[i],b];const d=(a-c)/(2*q);return[t[i]+d*(t[1]-t[0]),b-(a-c)*d/4]};
+ let pk=0;for(let i=0;i<=N;i++)if(y[i]>y[pk])pk=i;const[tp,yp]=par(pk),mp=Math.max(0,yp-1),os=mp>5e-4;
+ let k2=-1;for(let i=0;i<=N;i++)if(Math.abs(1-y[i])>tol)k2=i;const Ts=k2<0?0:k2>=N?null:(()=>{const g=y[k2]>1?1+tol:1-tol;return t[k2]+(g-y[k2])/(y[k2+1]-y[k2])*(t[k2+1]-t[k2])})();
+ const pks=[];for(let i=1;i<N;i++)if(y[i]>y[i-1]&&y[i]>=y[i+1]&&y[i]>1)pks.push(par(i));
  const Td=cross(t,y,.5),Tr1=cross(t,y,1),t10=cross(t,y,.1),t90=cross(t,y,.9),Tr19=t10!=null&&t90!=null?t90-t10:null;
  const u=z<1,k=Math.sqrt(Math.max(0,1-z*z)),wd=w*k,Mp=u?Math.exp(-Math.PI*z/k):0;
- const dr=pks.length>1?(y[pks[1]]-1)/(y[pks[0]]-1):null,per=pks.length>1?t[pks[1]]-t[pks[0]]:null;
+ const dr=pks.length>1?(pks[1][1]-1)/(pks[0][1]-1):null,per=pks.length>1?pks[1][0]-pks[0][0]:null;
  const row=(a,b,c,d)=>`<tr><td>${a}${b?`<small>${b}</small>`:''}</td><td>${c}</td><td>${d}</td></tr>`;
  $('mt').innerHTML=`<tr><th></th><th>Formula</th><th>Measured</th></tr>`+
  row('Delay time Td','≈ (1 + 0.7ζ)/ωn · 50 %',u?fm((1+.7*z)/w)+' s':'—',fm(Td)+' s')+
  row('Rise time Tr','0 → 100 %: (π − acos ζ)/ωd',u?fm((Math.PI-Math.acos(z))/wd)+' s':'—',fm(Tr1)+' s')+
  row('Rise time Tr','10 → 90 %','—',fm(Tr19)+' s')+
- row('Peak time Tp','π/ωd',u?fm(Math.PI/wd)+' s':'—',os?fm(t[pk])+' s':'—')+
+ row('Peak time Tp','π/ωd',u?fm(Math.PI/wd)+' s':'—',os?fm(tp)+' s':'—')+
  row('Overshoot Mp','exp(−πζ/√(1−ζ²))',u?fm(Mp*100,1)+' %':'0 %',fm(mp*100,1)+' %')+
  row('Settling time Ts','≈ '+fm(-Math.log(tol),2)+'/(ζωn), ±'+tol*100+' %',u?fm(-Math.log(tol)/(z*w))+' s':'—',fm(Ts)+' s')+
  row('Decay ratio','Mp²',u?fm(Mp*Mp,4):'—',fm(dr,4))+
@@ -120,9 +128,9 @@ function render(){
  if(im){s+=area(y,sy,sy(1),N,.18)+area(y,sy,sy(1),ci,.5);s+=area(G[mode],sb,sb(0),N,.18)+area(G[mode],sb,sb(0),ci,.5)+`<path d="${P(G[mode],sb)}" fill="none" stroke="var(${M[mode].c})" stroke-width="2"/>`}
  else{s+=`<rect x="${L}" y="${sy(1+tol)}" width="${W-L-R}" height="${sy(1-tol)-sy(1+tol)}" fill="var(--y)" opacity=".12"/>`+`<rect x="${L}" y="${sb(tol)}" width="${W-L-R}" height="${sb(-tol)-sb(tol)}" fill="var(--y)" opacity=".12"/><path d="${P(e,sb)}" fill="none" stroke="var(--os)" stroke-width="2"/>`}
  s+=`<line x1="${L}" x2="${W-R}" y1="${sy(1)}" y2="${sy(1)}" stroke="var(--mu)" stroke-dasharray="5 4"/><path d="${P(y,sy)}" fill="none" stroke="var(--y)" stroke-width="2.4"/>`;
- if(!im){const mk=[['Td',Td],['Tr',Tr1??t90],['Tp',os?t[pk]:null],['Ts',Ts]],yy=x=>y[Math.min(N,Math.round(x/Th*N))];
+ if(!im){const mk=[['Td',Td],['Tr',Tr1??t90],['Tp',os?tp:null],['Ts',Ts]],yy=x=>{const f=Math.min(N-1,Math.max(0,x/Th*N)),i=Math.floor(f);return y[i]+(y[i+1]-y[i])*(f-i)};
   mk.forEach(([n,x],j)=>{if(x==null)return;s+=`<line x1="${sx(x)}" x2="${sx(x)}" y1="${T0}" y2="${B0+BH}" stroke="var(--ink)" stroke-dasharray="2 4" opacity=".55"/><circle cx="${sx(x)}" cy="${sy(yy(x))}" r="4" fill="var(--pn)" stroke="var(--ink)" stroke-width="1.6"/><text x="${sx(x)+4}" y="${T0+12+j*13}" font-size="12" font-weight="600" fill="var(--ink)">${n}</text>`});
-  if(os)s+=`<line x1="${sx(t[pk])}" x2="${W-R}" y1="${sy(y[pk])}" y2="${sy(y[pk])}" stroke="var(--os)" stroke-dasharray="3 3"/><text x="${W-R}" y="${sy(y[pk])-5}" text-anchor="end" font-size="12" font-weight="600" fill="var(--os)">Mp = ${fm(mp*100,1)} %</text>`;
+  if(os)s+=`<line x1="${sx(tp)}" x2="${W-R}" y1="${sy(yp)}" y2="${sy(yp)}" stroke="var(--os)" stroke-dasharray="3 3"/><text x="${W-R}" y="${sy(yp)-5}" text-anchor="end" font-size="12" font-weight="600" fill="var(--os)">Mp = ${fm(mp*100,1)} %</text>`;
   s+=`<text class="tx" x="${W-R}" y="${sy(1-tol)+(os?14:-4)}" text-anchor="end">±${tol*100} % band</text>`}
  if(S.cur!=null)s+=`<line x1="${sx(tc)}" x2="${sx(tc)}" y1="${T0}" y2="${B0+BH}" stroke="var(--ink)" stroke-width="1.2"/>`;
  $('pl').innerHTML=s;

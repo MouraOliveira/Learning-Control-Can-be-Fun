@@ -69,7 +69,7 @@ any university web server. Keep `index.html` at the root of the site.
 
 ## Version
 
-Release v1.0 corresponds to the version described in the paper.
+Release v1.1 corresponds to the version described in the paper.
 
 ## Licence
 

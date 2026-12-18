@@ -47,7 +47,7 @@ canvas{width:100%;display:block;border-radius:6px}
 .pro::before{content:"Strength: ";font-weight:600}.con::before{content:"Limit: ";font-weight:600;color:var(--bad)}
 </style></head><body><div class="wrap">
 <h1>PID control lab</h1>
-<p class="sub">Tune a controller on a simulated process. At t = 1 s the setpoint steps from 0 to 1; at t = 12 s an unexpected load pushes on the process. Change any slider and the whole run is recomputed.</p>
+<p class="sub">Tune a controller on a simulated process. At t = 1 s the setpoint steps from 0 to 1; at t = 12 s an unexpected load pushes on the process. Change any slider and the whole run is recomputed (closed-loop RK4, 5 ms step).</p>
 <div class="grid">
 <div class="panel">
  <h2>Controller</h2>
@@ -92,25 +92,35 @@ let seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647-.5
 function sim(){
  const kp=+$('kp').value,ki=+$('ki').value,kd=+$('kd').value,pl=$('plant').value,noisy=$('noise').checked,sat=$('sat').checked,aw=$('aw').checked,dist=+$('dist').value;
  seed=7;
- const r={t:[],sp:[],y:[],P:[],I:[],D:[],u:[]};
- let y=0,v=0,integ=0,ym=0,dflt=0,prev=0,ud=[],delay=Math.round(.5/DT);
+ // Closed-loop ODE, integrated with classical RK4 (step DT).
+ // State: plant x, integrator I, derivative-filter state z  (filtered dy/dt = (ym - z)/TAU, TAU = 0.03 s).
+ // Dead time: the plant input is u(t-0.5), read from a half-step history (delay is a whole number of steps).
+ const TAU=.03,M=pl==='dead'?Math.round(.5/DT):0,H=DT,r={t:[],sp:[],y:[],P:[],I:[],D:[],u:[]},U0=[],UM=[];
+ let x=pl==='osc'?[0,0]:[0],I=0,z=0;
+ const hist=(a,i)=>i<0?0:a[i];
  for(let k=0;k<=N;k++){
-  const t=k*DT,sp=t>=T_SP?1:0,d=t>=T_D?dist:0;
-  const meas=y+(noisy?rnd()*.06:0);
-  const e=sp-meas;
-  const raw=(k===0?0:(meas-prev)/DT);prev=meas;
-  dflt+=(raw-dflt)*DT/(0.03+DT);            // filtered derivative of the measurement
-  const Pt=kp*e,Dt=-kd*dflt;
-  let un=Pt+integ+Dt,u=sat?Math.max(-3,Math.min(3,un)):un;
-  const saturated=sat&&un!==u;
-  if(!(aw&&saturated&&Math.sign(e)===Math.sign(un))) integ+=ki*e*DT;
-  ud.push(u);
-  const uf=pl==='dead'?(ud[k-delay]??0):u;
-  if(pl==='lag')y+=((uf+d-y)/1)*DT;
-  else if(pl==='osc'){v+=(4*(uf+d-y)-1.6*v)*DT;y+=v*DT}
-  else y+=((uf+d-y)/1)*DT;
-  y=Math.max(-1e3,Math.min(1e3,y));
-  if(k%10===0){r.t.push(t);r.sp.push(sp);r.y.push(y);r.P.push(Pt);r.I.push(integ);r.D.push(Dt);r.u.push(u)}
+  const t=k*DT,sp=t>=T_SP-1e-9?1:0,d=t>=T_D-1e-9?dist:0,nz=noisy?rnd()*.06:0;   // sp, d, noise held over the step
+  // controller outputs from a state (error and derivative use the measured output ym = y + noise)
+  const ctl=(xs,Is,zs)=>{const ym=xs[0]+nz,e=sp-ym,Pt=kp*e,Dt=-kd*(ym-zs)/TAU,un=Pt+Is+Dt,u=sat?Math.max(-3,Math.min(3,un)):un;
+   return{Pt,Dt,u,e,wind:aw&&sat&&un!==u&&Math.sign(e)===Math.sign(un)}};
+  const f=(xs,Is,zs,w)=>{const c=ctl(xs,Is,zs),ym=xs[0]+nz;
+   return{dx:pl==='osc'?[xs[1],4*(w-xs[0])-1.6*xs[1]]:[w-xs[0]],dI:c.wind?0:ki*c.e,dz:(ym-zs)/TAU}};
+  const c1=ctl(x,I,z);
+  // samples are the state at time t (before the step), so every trace is aligned with its time stamp
+  if(k%10===0){r.t.push(t);r.sp.push(sp);r.y.push(x[0]);r.P.push(c1.Pt);r.I.push(I);r.D.push(c1.Dt);r.u.push(c1.u)}
+  if(k===N)break;
+  U0[k]=c1.u;
+  const a=f(x,I,z,(M?hist(U0,k-M):c1.u)+d);
+  const x2=x.map((v,i)=>v+H/2*a.dx[i]),I2=I+H/2*a.dI,z2=z+H/2*a.dz,u2=ctl(x2,I2,z2).u;
+  const b=f(x2,I2,z2,(M?hist(UM,k-M):u2)+d);
+  const x3=x.map((v,i)=>v+H/2*b.dx[i]),I3=I+H/2*b.dI,z3=z+H/2*b.dz,u3=ctl(x3,I3,z3).u;
+  UM[k]=(u2+u3)/2;
+  const c=f(x3,I3,z3,(M?hist(UM,k-M):u3)+d);
+  const x4=x.map((v,i)=>v+H*c.dx[i]),I4=I+H*c.dI,z4=z+H*c.dz;
+  const e4=f(x4,I4,z4,(M?hist(U0,k-M+1):ctl(x4,I4,z4).u)+d);
+  x=x.map((v,i)=>Math.max(-1e3,Math.min(1e3,v+H/6*(a.dx[i]+2*b.dx[i]+2*c.dx[i]+e4.dx[i]))));
+  I+=H/6*(a.dI+2*b.dI+2*c.dI+e4.dI);z+=H/6*(a.dz+2*b.dz+2*c.dz+e4.dz);
+  if(!isFinite(I)||!isFinite(z)){I=0;z=0}
  }
  return r}
 function metrics(r){

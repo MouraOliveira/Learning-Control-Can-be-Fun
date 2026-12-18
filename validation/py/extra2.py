@@ -7,7 +7,7 @@ tr=np.arange(len(Yr))*0.00125
 conv=[]
 for dt in ['0.005','0.0025','0.00125']:
     c=json.load(open(f'pid2_{dt}.json'))[5];y=np.array(c['y']);t=np.array(c['t']);DT=float(dt)
-    yr=Yr[np.minimum(np.round((t+DT)/0.00125).astype(int),len(Yr)-1)]
+    yr=Yr[np.minimum(np.round((t+SHIFT*DT)/0.00125).astype(int),len(Yr)-1)]
     s5=t<=5;e5=float(np.max(np.abs(y[s5]-yr[s5])))
     s=(t>=10)&(t<12);conv.append(dict(DT=DT,err5=e5,p2p=float(y[s].max()-y[s].min())))
 s=(tr>=10)&(tr<12);res['pid_conv']=dict(rows=conv,p2p_ref=float(Yr[s].max()-Yr[s].min()))

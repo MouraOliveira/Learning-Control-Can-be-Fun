@@ -1,4 +1,5 @@
-import json,math,numpy as np
+import json,math,os,numpy as np
+SHIFT=int(os.environ.get('PID_SHIFT','0'))
 out={}
 # ---------------- PID lab reference with optional ZOH noise ----------------
 def ref_pidlab(g,pl,sat,aw,noise=None,DT=0.005,h=1e-4):
@@ -41,7 +42,7 @@ L=labs['0.005']
 nz=np.array(seedseq(4001));res['pid_noise_stats']=dict(mean=float(nz.mean()),std=float(nz.std()),rho1=float(np.corrcoef(nz[:-1],nz[1:])[0,1]),theory_std=0.06/math.sqrt(12))
 def cmp_pid(c,DT,noise=None):
     Yr,Ur=ref_pidlab(c['g'],c['pl'],c['sat'],c['aw'],noise,DT)
-    yl=np.array(c['y']);idx=np.arange(len(yl))*10;ya=Yr[np.minimum(idx+1,len(Yr)-1)]
+    yl=np.array(c['y']);idx=np.arange(len(yl))*10;ya=Yr[np.minimum(idx+SHIFT,len(Yr)-1)]
     msk=(np.abs(yl)<8)&(np.abs(ya)<8)
     return float(np.max(np.abs(yl[msk]-ya[msk]))),Yr,Ur
 # windup

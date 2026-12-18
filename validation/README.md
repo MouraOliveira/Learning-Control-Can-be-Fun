@@ -20,7 +20,7 @@ LABS=/path/to/labs bash run_all.sh
 ```
 
 The full run takes about one minute. Results are written to `results/`, which is not
-under version control. The results obtained for release v1.0 are in `expected/` for comparison.
+under version control. The results obtained for release v1.1 are in `expected/` for comparison.
 
 ## Contents
 
@@ -37,7 +37,7 @@ under version control. The results obtained for release v1.0 are in `expected/` 
 | `py/ref_ff.py` | Feedforward lab vs an RK4 reference with a 25× smaller step |
 | `py/extra*.py` | Challenging conditions (windup, noise, instability, delay rounding) and step-size sensitivity |
 | `py/build_tables.py` | Collects the comparisons into `results/tables.json` |
-| `expected/` | Reference output of this run for release v1.0 |
+| `expected/` | Reference output of this run for release v1.1 |
 
 | Paper table | Output |
 |---|---|

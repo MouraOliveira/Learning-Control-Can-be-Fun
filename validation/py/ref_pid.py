@@ -1,4 +1,5 @@
-import json,numpy as np,math
+import json,numpy as np,math,os
+SHIFT=int(os.environ.get('PID_SHIFT','0'))
 d=json.load(open('pid.json'))
 T,T_SP,T_D,TAU=20.0,1.0,12.0,0.03
 def ref(c,h=1e-4):
@@ -53,7 +54,7 @@ res=[]
 for c in d:
     tr5,yr5=ref(c);yl=np.array(c['y']);idx=np.arange(len(yl))*10
     tr,yr=tr5[idx],yr5[idx]                           # lab sample instants (every 50 ms)
-    ya=yr5[np.minimum(idx+1,len(yr5)-1)]              # lab stores y(t_k + 5 ms) at label t_k
+    ya=yr5[np.minimum(idx+SHIFT,len(yr5)-1)]          # SHIFT=1 only for the old Euler version, which stored y(t_k + 5 ms) at t_k
     mask=(np.abs(yl)<8)&(np.abs(yr)<8);err=float(np.max(np.abs(yl[mask]-yr[mask])))
     mask=(np.abs(yl)<8)&(np.abs(ya)<8);err_al=float(np.max(np.abs(yl[mask]-ya[mask])))
     mr=metrics(tr,yr)

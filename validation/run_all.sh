@@ -29,4 +29,4 @@ node t_pidx2.js > pidx2_6k.json; node t_pidx2_12k.js > pidx2_12k.json
 $PY/extra.py > /dev/null; $PY/extra2.py > /dev/null; $PY/extra3.py > /dev/null
 
 $PY/build_tables.py > /dev/null
-echo "Done. Main results: results/tables.json (Tables X1-X7) and results/extra_pid.json (Tables Y2-Y3)."
+echo "Done. Results for Appendix A: results/tables.json (Tables A2, A5-A10) and results/extra_pid.json (Tables A3, A4)."
