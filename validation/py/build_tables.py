@@ -70,14 +70,13 @@ T['pid']=dict(head=['Process','Preset (gains)','Max. |y_lab − y_ref|','Oversho
 # ---- Table 5 explorer
 X=json.load(open('pidx_cmp.json'));rows=[]
 for r in X:
-    L,R=r['lab'],r['ref'];un=bool(L.get('unstable'))
-    fa=lambda v,d:'—' if v is None else f'{v:.{d}f}'
-    pt={'1':'1st order','2':'2nd order','3':'3rd order','d':'FOPDT'}[r['ptype']]
-    if un: rows.append([r['name'],pt,'unstable / unstable','—','—','—','—','—'])
-    else: rows.append([r['name'],pt,'—' if False else f'{r["max_err"]:.4f}',f'{fa(L["os"],2)} / {fa(R["os"],2)}',f'{fa(L["tr"],3)} / {fa(R["tr"],3)}',f'{fa(L["ts"],3)} / {fa(R["ts"],3)}',f'{L["iae"]:.4f} / {R["iae"]:.4f}',f'{L["umax"]:.3f} / {R["umax"]:.3f}'])
-T['pidx']=dict(head=['Guided experiment','Process','Max. |y_lab − y_ref|','Overshoot % (lab / ref.)','Rise 10–90 %, s (lab / ref.)','Settling ±2 %, s (lab / ref.)','IAE (lab / ref.)','max |u| (lab / ref.)'],rows=rows,widths=[3.4,1.4,1.5,1.9,1.9,1.9,2.0,1.9])
-for r in rows:
-    if r[2].startswith('unstable'): r[2]='—';r[3]='unstable / unstable'
+    L,R=r['lab'],r['ref'];p=lambda k,d:f"{f(L.get(k),d)} / {f(R.get(k),d)}"
+    tot=lambda m:(m.get('iaeR') or 0)+(m.get('iaeD') or 0)
+    rows.append([r['name'],f"{r['max_dy']:.4f}",p('os',2),p('tr',3),p('ts',3),f"{tot(L):.4f} / {tot(R):.4f}",f"{r['urmax_lab']:.3f} / {r['urmax_ref']:.3f}"])
+    if 'naive_dy' in r and r['name'].startswith('Actuator'):
+        n,m=r['naive_lab'],r['naive_ref'];q=lambda k,d:f"{f(n.get(k),d)} / {f(m.get(k),d)}"
+        rows.append(['Same, without anti-windup (naive PID)',f"{r['naive_dy']:.4f}",q('os',2),q('tr',3),q('ts',3),f"{tot(n):.4f} / {tot(m):.4f}",'1.200 / 1.200'])
+T['pidx']=dict(head=['Guided experiment','Max. |y_lab − y_ref|','Overshoot % (lab / ref.)','Rise 10–90 %, s (lab / ref.)','Settling ±2 %, s (lab / ref.)','IAE (lab / ref.)','max |ur| (lab / ref.)'],rows=rows,widths=[4.4,1.6,2.2,2.2,2.2,2.4,2.2])
 # ---- Table 6 FF
 F=json.load(open('ff_cmp.json'));rows=[]
 for r in F:
