@@ -84,16 +84,16 @@ window.LABS = [
   },
   {
     id: 'pid-explorer',
-    title: 'PID Control Explorer',
+    title: 'General PID Explorer',
     file: 'labs/pid-explorer.html',
     level: 'Advanced',
     preview: 'pidx',
-    tags: ['PID', 'Anti-windup', 'Tuning'],
-    summary: 'A full workbench: pick the process, filter the derivative, limit the actuator, hold traces to compare tunings, and follow guided experiments.',
+    tags: ['PID', 'Anti-windup', '2-DOF', 'Tuning'],
+    summary: 'A full workbench: type any process transfer function, filter the controller and the reference, limit the actuator, pin responses to compare tunings, and follow 16 guided experiments.',
     objectives: [
-      'Run guided experiments on P, I and D action',
-      'Compare clamping and back-calculation anti-windup',
-      'Hold traces to compare tunings side by side'
+      'Run guided experiments on P, I and D action, filters, delay and different kinds of processes',
+      'See how the conditioning technique prevents windup, compared with a PID without anti-windup',
+      'Use a reference filter to separate set-point tracking from disturbance rejection'
     ]
   },
   {
