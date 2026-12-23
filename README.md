@@ -24,7 +24,7 @@ natural-language specifications; no code was edited manually.
 | Stability of a DC-Motor Position Loop | `labs/stability-dc-motor.html` | K / (s(s + 1)(s + 2)), Eq. (2) |
 | Antenna Tracking and System Type | `labs/antenna-system-type.html` | 1 / (s² + 2s + k) with P or PI control, Eq. (3) |
 | PID Control Lab | `labs/pid-control-lab.html` | First-order lag, second-order and lag-plus-dead-time processes, Eqs. (4)–(6) |
-| General PID Explorer | `labs/pid-explorer.html` | PID controller with filters and anti-windup, Section 5.2.2 |
+| General PID Explorer | `labs/pid-explorer.html` | User-defined process; PID with controller and reference filters, implemented with the conditioning technique, Eqs. (7)–(11) |
 | Feedforward Control Lab | `labs/feedforward-control.html` | First-order-plus-time-delay process and disturbance models, static and dynamic feedforward, Eqs. (12)–(14) |
 
 The other files in `labs/` were added after the paper and are not covered by it.
@@ -69,7 +69,7 @@ any university web server. Keep `index.html` at the root of the site.
 
 ## Version
 
-Release v1.1 corresponds to the version described in the paper.
+Release v1.2 corresponds to the version described in the paper.
 
 ## Licence
 
